@@ -851,8 +851,10 @@ internal fun CouiFullScreenInstallerContent(
                     targetState = hasHeader,
                     contentKey = { it },
                     transitionSpec = {
-                        fadeIn(tween(durationMillis = 220)) togetherWith
-                            fadeOut(tween(durationMillis = 180))
+                        (
+                            fadeIn(tween(durationMillis = 220)) togetherWith
+                                fadeOut(tween(durationMillis = 180))
+                            ).using(null)
                     },
                     label = "FullScreenHeaderMode",
                 ) { slotHasHeader ->
@@ -1173,6 +1175,7 @@ private fun AnimatedContentTransitionScope<FullScreenSubPage>.subPageTransition(
 }
 
 private enum class StageBucket {
+    EarlyLoading,
     Prepare,
     Choice,
     Confirm,
@@ -1186,6 +1189,10 @@ private enum class StageBucket {
 }
 
 private fun stageBucketOf(stage: InstallerStage): StageBucket = when (stage) {
+    is InstallerStage.Resolving,
+    is InstallerStage.Analysing,
+    -> StageBucket.EarlyLoading
+
     is InstallerStage.InstallPrepare -> StageBucket.Prepare
 
     is InstallerStage.InstallChoice -> StageBucket.Choice
@@ -1232,18 +1239,25 @@ private fun FullScreenStageBody(
         contentAlignment = Alignment.Center,
         contentKey = { it },
         transitionSpec = {
-            (
-                fadeIn(tween(durationMillis = 220)) +
-                    slideInVertically(tween(durationMillis = 240)) { it / 48 }
-                ) togetherWith fadeOut(tween(durationMillis = 180))
+            val enterFade = fadeIn(tween(durationMillis = 220))
+            if (initialState == StageBucket.EarlyLoading) {
+                enterFade togetherWith ExitTransition.None
+            } else {
+                val slideIn = slideInVertically(tween(durationMillis = 240)) { it / 48 }
+                (enterFade + slideIn) togetherWith fadeOut(tween(durationMillis = 180))
+            }
         },
         label = "FullScreenStageBody",
     ) { slotBucket ->
+        val isActive = slotBucket == activeBucket
+        // The app header can resize the viewport before AnimatedContent disposes its old slot.
+        if (!isActive && slotBucket == StageBucket.EarlyLoading) return@AnimatedContent
+
         val frozenSnapshot = remember { FullScreenSlotRef(snapshot) }
-        if (slotBucket == activeBucket) {
+        if (isActive) {
             frozenSnapshot.value = snapshot
         }
-        TransitionSlotGuard(isActive = slotBucket == activeBucket) {
+        TransitionSlotGuard(isActive = isActive) {
             StageBodyContent(
                 snapshot = frozenSnapshot.value,
                 prepareScrollState = prepareScrollState,
@@ -1403,7 +1417,7 @@ private fun FullScreenStatusBody(
     showOpenLsposed: Boolean,
     onOpenLsposed: () -> Unit,
 ) {
-    val isEarlyLoading = page.stage is InstallerStage.Resolving || page.stage is InstallerStage.Analysing
+    val isEarlyLoading = stageBucketOf(page.stage) == StageBucket.EarlyLoading
     var showEarlyLoading by remember { mutableStateOf(false) }
     LaunchedEffect(isEarlyLoading) {
         if (isEarlyLoading) {
