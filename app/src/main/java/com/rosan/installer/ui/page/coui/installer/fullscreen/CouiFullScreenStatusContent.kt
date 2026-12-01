@@ -2,9 +2,7 @@
 // Copyright (C) 2026 InstallerX Revived contributors
 package com.rosan.installer.ui.page.coui.installer.fullscreen
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -12,7 +10,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -61,8 +58,7 @@ internal fun fullScreenProgress(progress: Float?): Float? = progress?.takeIf { i
  *
  * The mark slot never changes size or position: a ring is swapped for a check mark inside it, so
  * "installing" to "installed" reads as the ring resolving rather than as a new screen appearing.
- * The labels cross-fade for the same reason, and the text block animates its own height so a
- * longer explanation does not shove the mark around.
+ * Labels and percentages update together inside the scrollable text area below the mark.
  */
 @Composable
 fun CouiFullScreenStatusContent(
@@ -95,60 +91,30 @@ fun CouiFullScreenStatusContent(
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            AnimatedContent(
-                targetState = title,
-                contentAlignment = Alignment.Center,
-                transitionSpec = {
-                    fadeIn(tween(durationMillis = 200)) togetherWith
-                        fadeOut(tween(durationMillis = 160))
-                },
-                label = "StatusTitle",
-            ) { label ->
+            Text(
+                text = title,
+                style = COUITheme.textStyles.headlineS,
+                color = COUITheme.colorScheme.labelPrimary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(top = 20.dp).semantics { liveRegion = LiveRegionMode.Polite },
+            )
+            if (!subtitle.isNullOrBlank()) {
                 Text(
-                    text = label,
-                    style = COUITheme.textStyles.headlineS,
-                    color = COUITheme.colorScheme.labelPrimary,
+                    text = subtitle,
+                    style = COUITheme.textStyles.bodyL,
+                    color = COUITheme.colorScheme.labelSecondary,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(top = 20.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 )
             }
-            AnimatedContent(
-                targetState = subtitle.orEmpty(),
-                contentAlignment = Alignment.Center,
-                transitionSpec = {
-                    fadeIn(tween(durationMillis = 200)) togetherWith
-                        fadeOut(tween(durationMillis = 160))
-                },
-                label = "StatusSubtitle",
-            ) { line ->
-                if (line.isNotBlank()) {
-                    Text(
-                        text = line,
-                        style = COUITheme.textStyles.bodyL,
-                        color = COUITheme.colorScheme.labelSecondary,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                    )
-                }
-            }
-            val lastProgressText = remember { FullScreenSlotRef(progressText) }
             if (!progressText.isNullOrBlank()) {
-                lastProgressText.value = progressText
-            }
-            AnimatedVisibility(
-                visible = !progressText.isNullOrBlank(),
-                enter = fadeIn(tween(durationMillis = 150)) + expandVertically(tween(durationMillis = 150)),
-                exit = fadeOut(tween(durationMillis = 150)) + shrinkVertically(tween(durationMillis = 150)),
-            ) {
-                lastProgressText.value?.takeIf { it.isNotBlank() }?.let { pct ->
-                    Text(
-                        text = pct,
-                        style = COUITheme.textStyles.bodyL,
-                        color = COUITheme.colorScheme.labelSecondaryVariant,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                    )
-                }
+                Text(
+                    text = progressText,
+                    style = COUITheme.textStyles.bodyL,
+                    color = COUITheme.colorScheme.labelSecondaryVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                )
             }
             val lastExtraContent = remember { FullScreenSlotRef(extraContent) }
             if (extraContent != null) {
@@ -204,24 +170,14 @@ private fun StatusMark(
             exit = fadeOut(tween(durationMillis = 140)) + scaleOut(tween(durationMillis = 160), targetScale = 0.9f),
             modifier = Modifier.align(Alignment.Center),
         ) {
-            Crossfade(
-                targetState = effectiveProgress == null,
-                modifier = Modifier.fillMaxSize(),
-                animationSpec = tween(durationMillis = 180),
-                label = "StatusRingMode",
-            ) { indeterminate ->
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CircularProgressIndicator(
-                        progress = if (indeterminate) null else effectiveProgress,
-                        colors = ProgressIndicatorDefaults.loadingViewColors(),
-                        // The determinate variant subtracts 8dp from its visible ring diameter.
-                        size = if (indeterminate) RingDiameter else RingDiameter + 8.dp,
-                        strokeWidth = RingStroke,
-                    )
-                }
+            Box(Modifier.size(MarkSize), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(
+                    progress = effectiveProgress,
+                    colors = ProgressIndicatorDefaults.loadingViewColors(),
+                    // The determinate variant subtracts 8dp from its visible ring diameter.
+                    size = if (effectiveProgress == null) RingDiameter else RingDiameter + 8.dp,
+                    strokeWidth = RingStroke,
+                )
             }
         }
         AnimatedVisibility(
