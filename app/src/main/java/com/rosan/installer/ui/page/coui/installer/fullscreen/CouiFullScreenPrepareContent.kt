@@ -50,7 +50,6 @@ import com.rosan.installer.core.env.DeviceConfig
 import com.rosan.installer.domain.engine.model.install.sourcePath
 import com.rosan.installer.domain.engine.model.packageinfo.AppEntity
 import com.rosan.installer.domain.engine.model.packageinfo.InstalledAppInfo
-import com.rosan.installer.domain.engine.model.packageinfo.InstalledModuleInfo
 import com.rosan.installer.domain.engine.model.source.DataType
 import com.rosan.installer.ui.page.coui.widgets.CouiInfoChipGroup
 import com.rosan.installer.ui.page.coui.widgets.CouiInstallerTipCard
@@ -84,7 +83,6 @@ fun CouiFullScreenPrepareContent(
     scrollState: ScrollState = rememberScrollState(),
     notices: List<NoticeModel> = emptyList(),
     installedAppInfo: InstalledAppInfo? = null,
-    installedModuleInfo: InstalledModuleInfo? = null,
     totalSelectedSize: Long = entity?.size ?: 0L,
     selectedEntityCount: Int = 1,
     displaySdk: Boolean = true,
@@ -139,28 +137,6 @@ fun CouiFullScreenPrepareContent(
             is AppEntity.BaseEntity -> {
                 val isUninstalled = installedAppInfo?.isUninstalled ?: false
                 val isArchived = installedAppInfo?.isArchived ?: false
-                add(
-                    DetailEntry(
-                        label = stringResource(R.string.installer_version_name_label),
-                        value = formatComparison(
-                            newValue = entity.versionName,
-                            oldValue = installedAppInfo?.versionName,
-                            isUninstalled = isUninstalled,
-                            isArchived = isArchived,
-                        ),
-                    ),
-                )
-                add(
-                    DetailEntry(
-                        label = stringResource(R.string.installer_version_code_label),
-                        value = formatComparison(
-                            newValue = entity.versionCode.toString(),
-                            oldValue = installedAppInfo?.versionCode?.toString(),
-                            isUninstalled = isUninstalled,
-                            isArchived = isArchived,
-                        ),
-                    ),
-                )
                 if (displaySize && totalSelectedSize > 0L) {
                     val oldSize = installedAppInfo?.packageSize ?: 0L
                     val oldSizeStr = if (oldSize > 0L && !isSplitUpdateMode) oldSize.formatSize() else null
@@ -216,24 +192,6 @@ fun CouiFullScreenPrepareContent(
             }
 
             is AppEntity.ModuleEntity -> {
-                add(
-                    DetailEntry(
-                        label = stringResource(R.string.installer_version_name_label),
-                        value = formatComparison(
-                            newValue = entity.version,
-                            oldValue = installedModuleInfo?.version,
-                        ),
-                    ),
-                )
-                add(
-                    DetailEntry(
-                        label = stringResource(R.string.installer_version_code_label),
-                        value = formatComparison(
-                            newValue = entity.versionCode.toString(),
-                            oldValue = installedModuleInfo?.versionCode?.toString(),
-                        ),
-                    ),
-                )
                 if (displaySdk && entity.author.isNotBlank()) {
                     add(DetailEntry(stringResource(R.string.installer_module_author_label), entity.author))
                 }
@@ -359,7 +317,6 @@ fun CouiFullScreenPrepareContent(
         }
 
         if (details.isNotEmpty()) {
-            SectionTitle(stringResource(R.string.installer_detail_title))
             CouiSettingsCard(Modifier.fillMaxWidth().padding(horizontal = FullScreenHorizontalPadding)) {
                 AnimatedDetailRows(entries = details)
             }
@@ -411,21 +368,6 @@ fun CouiFullScreenPrepareContent(
             }
         }
     }
-}
-
-@Composable
-private fun SectionTitle(text: String) {
-    Text(
-        text = text,
-        style = COUITheme.textStyles.bodyM,
-        color = COUITheme.colorScheme.labelSecondaryVariant,
-        modifier = Modifier.padding(
-            start = FullScreenHorizontalPadding,
-            end = FullScreenHorizontalPadding,
-            top = 4.dp,
-            bottom = 8.dp,
-        ),
-    )
 }
 
 @Composable

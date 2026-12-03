@@ -5,7 +5,9 @@ package com.rosan.installer.ui
 import com.rosan.installer.domain.settings.model.config.InstallMode
 import com.rosan.installer.ui.page.coui.installer.fullscreen.FullScreenPage
 import com.rosan.installer.ui.page.coui.installer.fullscreen.FullScreenSubPage
+import com.rosan.installer.ui.page.coui.installer.fullscreen.fullScreenPreviousVersion
 import com.rosan.installer.ui.page.coui.installer.fullscreen.fullScreenProgress
+import com.rosan.installer.ui.page.coui.installer.fullscreen.fullScreenVersion
 import com.rosan.installer.ui.page.main.installer.InstallerStage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -13,6 +15,18 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class CouiFullScreenStateTest {
+    @Test
+    fun versionComparisonAppearsOnlyWhenKnownVersionFieldsChange() {
+        assertNull(fullScreenPreviousVersion("1.8", 15, null, null))
+        assertNull(fullScreenPreviousVersion("1.8", 15, "1.8", 15))
+        assertNull(fullScreenPreviousVersion("1.8", 15, null, 15))
+        assertEquals("1.4.1 (8)", fullScreenPreviousVersion("1.8", 15, "1.4.1", 8))
+        assertEquals("1.8 (15)", fullScreenPreviousVersion("1.4.1", 8, "1.8", 15))
+        assertEquals("1.8 (14)", fullScreenPreviousVersion("1.8", 15, "1.8", 14))
+        assertEquals("14", fullScreenPreviousVersion("1.8", 15, null, 14))
+        assertEquals("15", fullScreenVersion("", 15))
+    }
+
     @Test
     fun unknownProgressIsNotConfusedWithZero() {
         assertNull(fullScreenProgress(null))

@@ -36,6 +36,21 @@ import kotlinx.coroutines.launch
 private val AppIconSize = 76.dp
 private val AppIconCorner = 20.dp
 
+internal fun fullScreenVersion(name: String?, code: Long?): String? {
+    val versionName = name?.takeIf { it.isNotBlank() }
+    return when {
+        versionName != null && code != null -> "$versionName ($code)"
+        versionName != null -> versionName
+        else -> code?.toString()
+    }
+}
+
+internal fun fullScreenPreviousVersion(currentName: String, currentCode: Long, previousName: String?, previousCode: Long?): String? {
+    val nameChanged = !previousName.isNullOrBlank() && currentName.isNotBlank() && currentName != previousName
+    val codeChanged = previousCode != null && currentCode != previousCode
+    return if (nameChanged || codeChanged) fullScreenVersion(previousName, previousCode) else null
+}
+
 /**
  * Application identity block for the full-screen installer.
  *
@@ -49,6 +64,7 @@ fun CouiFullScreenAppHeader(
     versionLine: String?,
     modifier: Modifier = Modifier,
     onIconClick: (() -> Unit)? = null,
+    previousVersion: String? = null,
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboard.current
@@ -109,7 +125,7 @@ fun CouiFullScreenAppHeader(
                 },
         )
         Text(
-            text = if (versionLine.isNullOrBlank()) {
+            text = if (versionLine.isNullOrBlank() || previousVersion != null) {
                 appInfo.packageName
             } else {
                 "${appInfo.packageName} · $versionLine"
@@ -133,5 +149,16 @@ fun CouiFullScreenAppHeader(
                     )
                 },
         )
+        if (previousVersion != null && !versionLine.isNullOrBlank()) {
+            Text(
+                text = "$previousVersion → $versionLine",
+                style = COUITheme.textStyles.bodyS,
+                color = COUITheme.colorScheme.labelSecondaryVariant,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 4.dp, start = 32.dp, end = 32.dp),
+            )
+        }
     }
 }

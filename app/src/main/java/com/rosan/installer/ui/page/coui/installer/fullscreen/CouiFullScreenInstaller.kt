@@ -230,7 +230,6 @@ private data class StageBodySnapshot(
     val sensitivePermissionCount: Int,
     val notices: List<NoticeModel>,
     val installedAppInfo: InstalledAppInfo?,
-    val installedModuleInfo: InstalledModuleInfo?,
     val totalSelectedSize: Long,
     val selectedEntityCount: Int,
     val displaySdk: Boolean,
@@ -303,8 +302,8 @@ fun CouiFullScreenInstaller(
     val prepared = if (stage is InstallerStage.InstallPrepare) rememberCouiPreparedPackageState(uiState) else null
     val primaryEntity = prepared?.primaryEntity ?: appInfo.primaryEntity
     val versionLine = when (primaryEntity) {
-        is AppEntity.BaseEntity -> "${primaryEntity.versionName} (${primaryEntity.versionCode})"
-        is AppEntity.ModuleEntity -> "${primaryEntity.version} (${primaryEntity.versionCode})"
+        is AppEntity.BaseEntity -> fullScreenVersion(primaryEntity.versionName, primaryEntity.versionCode)
+        is AppEntity.ModuleEntity -> fullScreenVersion(primaryEntity.version, primaryEntity.versionCode)
         is AppEntity.SplitEntity -> primaryEntity.splitName
         else -> null
     }
@@ -789,10 +788,34 @@ internal fun CouiFullScreenInstallerContent(
 
     val sensitivePermissionCount = rememberSensitivePermissionCount(permissions)
 
+    val previousVersion = if (stage is InstallerStage.InstallPrepare) {
+        when (entity) {
+            is AppEntity.BaseEntity -> fullScreenPreviousVersion(
+                entity.versionName,
+                entity.versionCode,
+                installedAppInfo?.versionName,
+                installedAppInfo?.versionCode,
+            )?.let { version ->
+                if (installedAppInfo?.isArchived == true) stringResource(R.string.old_version_archived) else version
+            }
+
+            is AppEntity.ModuleEntity -> fullScreenPreviousVersion(
+                entity.version,
+                entity.versionCode,
+                installedModuleInfo?.version,
+                installedModuleInfo?.versionCode,
+            )
+
+            else -> null
+        }
+    } else {
+        null
+    }
     val headerData = rememberHeaderDisplay(
         stage = stage,
         appInfo = appInfo,
         versionLine = versionLine,
+        previousVersion = previousVersion,
         onIconClick = onIconClick,
         uninstallInfo = uninstallInfo,
         uninstallIcon = uninstallIcon,
@@ -806,7 +829,6 @@ internal fun CouiFullScreenInstallerContent(
         sensitivePermissionCount = sensitivePermissionCount,
         notices = notices,
         installedAppInfo = installedAppInfo,
-        installedModuleInfo = installedModuleInfo,
         totalSelectedSize = totalSelectedSize,
         selectedEntityCount = selectedEntityCount,
         displaySdk = displaySdk,
@@ -867,6 +889,7 @@ internal fun CouiFullScreenInstallerContent(
                         CouiFullScreenAppHeader(
                             appInfo = header.appInfo,
                             versionLine = header.versionLine,
+                            previousVersion = header.previousVersion,
                             modifier = headerMeasureModifier.onSizeChanged { fixedHeaderHeightPx = it.height },
                             onIconClick = header.onIconClick,
                         )
@@ -1101,12 +1124,14 @@ private data class HeaderDisplayData(
     val appInfo: AppInfoState,
     val versionLine: String?,
     val onIconClick: (() -> Unit)?,
+    val previousVersion: String? = null,
 )
 
 private fun rememberHeaderDisplay(
     stage: InstallerStage,
     appInfo: AppInfoState,
     versionLine: String?,
+    previousVersion: String?,
     onIconClick: (() -> Unit)?,
     uninstallInfo: UninstallInfo?,
     uninstallIcon: ImageBitmap?,
@@ -1124,6 +1149,7 @@ private fun rememberHeaderDisplay(
         appInfo = appInfo,
         versionLine = versionLine,
         onIconClick = if (stage is InstallerStage.InstallPrepare) onIconClick else null,
+        previousVersion = previousVersion,
     )
 
     (
@@ -1306,7 +1332,6 @@ private fun StageBodyContent(
                 scrollState = prepareScrollState,
                 notices = snapshot.notices,
                 installedAppInfo = snapshot.installedAppInfo,
-                installedModuleInfo = snapshot.installedModuleInfo,
                 totalSelectedSize = snapshot.totalSelectedSize,
                 selectedEntityCount = snapshot.selectedEntityCount,
                 displaySdk = snapshot.displaySdk,
