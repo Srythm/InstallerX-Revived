@@ -3,6 +3,11 @@
 package com.rosan.installer.ui.page.coui.installer.fullscreen
 
 import android.content.ClipData
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -54,8 +59,8 @@ internal fun fullScreenPreviousVersion(currentName: String, currentCode: Long, p
 /**
  * Application identity block for the full-screen installer.
  *
- * Centred, like the system install confirmation: one large icon, the label under it, then the
- * package line. It sits outside the stage body, so the install moves *below* a fixed identity
+ * Centred, like the system install confirmation: one large icon, the label under it, then separate
+ * package and version lines. It sits outside the stage body, so the install moves *below* a fixed identity
  * instead of the whole page being rebuilt around it.
  */
 @Composable
@@ -124,17 +129,8 @@ fun CouiFullScreenAppHeader(
                     )
                 },
         )
-        Text(
-            text = if (versionLine.isNullOrBlank() || previousVersion != null) {
-                appInfo.packageName
-            } else {
-                "${appInfo.packageName} · $versionLine"
-            },
-            style = COUITheme.textStyles.bodyS,
-            color = COUITheme.colorScheme.labelSecondaryVariant,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+        AnimatedAppMetadataLine(
+            text = appInfo.packageName.ifBlank { "—" },
             modifier = Modifier
                 .padding(top = 4.dp, start = 32.dp, end = 32.dp)
                 .pointerInput(appInfo.packageName) {
@@ -149,15 +145,35 @@ fun CouiFullScreenAppHeader(
                     )
                 },
         )
-        if (previousVersion != null && !versionLine.isNullOrBlank()) {
+        val versionText = when {
+            versionLine.isNullOrBlank() -> "—"
+            previousVersion != null -> "$previousVersion → $versionLine"
+            else -> versionLine
+        }
+        AnimatedAppMetadataLine(
+            text = versionText,
+            modifier = Modifier.padding(top = 4.dp, start = 32.dp, end = 32.dp),
+        )
+    }
+}
+
+@Composable
+private fun AnimatedAppMetadataLine(text: String, modifier: Modifier = Modifier) {
+    AnimatedContent(
+        targetState = text,
+        modifier = modifier,
+        contentAlignment = Alignment.Center,
+        transitionSpec = { (fadeIn(tween(durationMillis = 180)) togetherWith ExitTransition.None).using(null) },
+        label = "FullScreenAppMetadataLine",
+    ) { line ->
+        if (line == text) {
             Text(
-                text = "$previousVersion → $versionLine",
+                text = line,
                 style = COUITheme.textStyles.bodyS,
                 color = COUITheme.colorScheme.labelSecondaryVariant,
                 textAlign = TextAlign.Center,
-                maxLines = 2,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 4.dp, start = 32.dp, end = 32.dp),
             )
         }
     }
