@@ -179,14 +179,18 @@ fun CouiFullScreenAppHeader(
 
 @Composable
 private fun versionMarquee(): Modifier {
+    var viewportWidth by remember { mutableIntStateOf(0) }
     var textWidth by remember { mutableIntStateOf(0) }
+    val overflows = viewportWidth > 0 && textWidth > viewportWidth
+    val fadeWidth = 12.dp
     return Modifier
+        .onSizeChanged { viewportWidth = it.width }
         .graphicsLayer {
-            compositingStrategy = if (textWidth > size.width) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+            compositingStrategy = if (overflows) CompositingStrategy.Offscreen else CompositingStrategy.Auto
         }
         .drawWithCache {
-            val fadeMask = if (textWidth > size.width && size.width > 0f) {
-                val edge = (12.dp.toPx() / size.width).coerceAtMost(0.5f)
+            val fadeMask = if (overflows && size.width > 0f) {
+                val edge = (fadeWidth.toPx() / size.width).coerceAtMost(0.5f)
                 Brush.horizontalGradient(
                     0f to Color.Transparent,
                     edge to Color.Black,
@@ -204,8 +208,10 @@ private fun versionMarquee(): Modifier {
         .basicMarquee(
             iterations = Int.MAX_VALUE,
             repeatDelayMillis = 1_500,
-            velocity = 16.dp,
+            velocity = 18.dp,
         )
+        // Keep the first glyph beyond the fade at the start of each loop.
+        .padding(horizontal = if (overflows) fadeWidth else 0.dp)
         .onSizeChanged { textWidth = it.width }
 }
 
