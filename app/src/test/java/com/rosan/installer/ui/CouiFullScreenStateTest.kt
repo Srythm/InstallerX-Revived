@@ -5,9 +5,11 @@ package com.rosan.installer.ui
 import com.rosan.installer.domain.settings.model.config.InstallMode
 import com.rosan.installer.ui.page.coui.installer.fullscreen.FullScreenPage
 import com.rosan.installer.ui.page.coui.installer.fullscreen.FullScreenSubPage
+import com.rosan.installer.ui.page.coui.installer.fullscreen.StageBucket
 import com.rosan.installer.ui.page.coui.installer.fullscreen.fullScreenPreviousVersion
 import com.rosan.installer.ui.page.coui.installer.fullscreen.fullScreenProgress
 import com.rosan.installer.ui.page.coui.installer.fullscreen.fullScreenVersion
+import com.rosan.installer.ui.page.coui.installer.fullscreen.stageBucketOf
 import com.rosan.installer.ui.page.main.installer.InstallerStage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -17,14 +19,29 @@ import org.junit.Test
 class CouiFullScreenStateTest {
     @Test
     fun versionComparisonAppearsOnlyWhenKnownVersionFieldsChange() {
-        assertNull(fullScreenPreviousVersion("1.8", 15, null, null))
-        assertNull(fullScreenPreviousVersion("1.8", 15, "1.8", 15))
-        assertNull(fullScreenPreviousVersion("1.8", 15, null, 15))
-        assertEquals("1.4.1 (8)", fullScreenPreviousVersion("1.8", 15, "1.4.1", 8))
-        assertEquals("1.8 (15)", fullScreenPreviousVersion("1.4.1", 8, "1.8", 15))
-        assertEquals("1.8 (14)", fullScreenPreviousVersion("1.8", 15, "1.8", 14))
-        assertEquals("14", fullScreenPreviousVersion("1.8", 15, null, 14))
+        assertNull(fullScreenPreviousVersion("1.8", 15, null, null, hideIdenticalComparisons = true))
+        assertNull(fullScreenPreviousVersion("1.8", 15, "1.8", 15, hideIdenticalComparisons = true))
+        assertNull(fullScreenPreviousVersion("1.8", 15, null, 15, hideIdenticalComparisons = true))
+        assertEquals("1.4.1 (8)", fullScreenPreviousVersion("1.8", 15, "1.4.1", 8, hideIdenticalComparisons = true))
+        assertEquals("1.8 (15)", fullScreenPreviousVersion("1.4.1", 8, "1.8", 15, hideIdenticalComparisons = true))
+        assertEquals("1.8 (14)", fullScreenPreviousVersion("1.8", 15, "1.8", 14, hideIdenticalComparisons = true))
+        assertEquals("14", fullScreenPreviousVersion("1.8", 15, null, 14, hideIdenticalComparisons = true))
         assertEquals("15", fullScreenVersion("", 15))
+    }
+
+    @Test
+    fun identicalComparisonShowsKnownPreviousVersionWhenEnabled() {
+        assertEquals("1.8 (15)", fullScreenPreviousVersion("1.8", 15, "1.8", 15, hideIdenticalComparisons = false))
+        assertEquals("15", fullScreenPreviousVersion("1.8", 15, null, 15, hideIdenticalComparisons = false))
+        assertNull(fullScreenPreviousVersion("1.8", 15, " ", null, hideIdenticalComparisons = false))
+    }
+
+    @Test
+    fun resolvingAndAnalysingShareTheEarlyLoadingBucket() {
+        assertEquals(StageBucket.EarlyLoading, stageBucketOf(InstallerStage.Resolving))
+        assertEquals(StageBucket.EarlyLoading, stageBucketOf(InstallerStage.Analysing))
+        assertEquals(StageBucket.Prepare, stageBucketOf(InstallerStage.InstallPrepare))
+        assertEquals(StageBucket.StatusRing, stageBucketOf(InstallerStage.Preparing(0f)))
     }
 
     @Test

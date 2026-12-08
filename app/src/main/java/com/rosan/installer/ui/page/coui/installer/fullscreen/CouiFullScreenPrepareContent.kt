@@ -294,8 +294,14 @@ fun CouiFullScreenPrepareContent(
             .padding(top = contentTopPadding, bottom = contentBottomPadding),
     ) {
         if (notices.isNotEmpty()) {
+            val noticeTopPadding = 6.dp
             CouiInfoChipGroup(
-                modifier = Modifier.padding(horizontal = FullScreenHorizontalPadding, vertical = 6.dp),
+                modifier = Modifier.padding(
+                    start = FullScreenHorizontalPadding,
+                    top = noticeTopPadding,
+                    end = FullScreenHorizontalPadding,
+                    bottom = FullScreenAppHeaderBottomPadding + noticeTopPadding,
+                ),
                 notices = notices,
             )
         }

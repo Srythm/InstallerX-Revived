@@ -795,6 +795,7 @@ internal fun CouiFullScreenInstallerContent(
                 entity.versionCode,
                 installedAppInfo?.versionName,
                 installedAppInfo?.versionCode,
+                hideIdenticalComparisons = hideIdenticalComparisons,
             )?.let { version ->
                 if (installedAppInfo?.isArchived == true) stringResource(R.string.old_version_archived) else version
             }
@@ -804,6 +805,7 @@ internal fun CouiFullScreenInstallerContent(
                 entity.versionCode,
                 installedModuleInfo?.version,
                 installedModuleInfo?.versionCode,
+                hideIdenticalComparisons = hideIdenticalComparisons,
             )
 
             else -> null
@@ -1200,7 +1202,7 @@ private fun AnimatedContentTransitionScope<FullScreenSubPage>.subPageTransition(
         )
 }
 
-private enum class StageBucket {
+internal enum class StageBucket {
     EarlyLoading,
     Prepare,
     Choice,
@@ -1214,7 +1216,7 @@ private enum class StageBucket {
     StatusRing,
 }
 
-private fun stageBucketOf(stage: InstallerStage): StageBucket = when (stage) {
+internal fun stageBucketOf(stage: InstallerStage): StageBucket = when (stage) {
     is InstallerStage.Resolving,
     is InstallerStage.Analysing,
     -> StageBucket.EarlyLoading
@@ -1276,7 +1278,7 @@ private fun FullScreenStageBody(
         label = "FullScreenStageBody",
     ) { slotBucket ->
         val isActive = slotBucket == activeBucket
-        // The app header can resize the viewport before AnimatedContent disposes its old slot.
+        // Drop the outgoing loader before the viewport resizes so it cannot overlap the next stage.
         if (!isActive && slotBucket == StageBucket.EarlyLoading) return@AnimatedContent
 
         val frozenSnapshot = remember { FullScreenSlotRef(snapshot) }

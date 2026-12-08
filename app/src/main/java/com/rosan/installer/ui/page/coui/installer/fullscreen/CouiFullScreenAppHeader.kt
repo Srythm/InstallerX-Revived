@@ -10,6 +10,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -18,12 +19,23 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.toClipEntry
@@ -40,6 +52,7 @@ import kotlinx.coroutines.launch
 
 private val AppIconSize = 76.dp
 private val AppIconCorner = 20.dp
+internal val FullScreenAppHeaderBottomPadding = 20.dp
 
 internal fun fullScreenVersion(name: String?, code: Long?): String? {
     val versionName = name?.takeIf { it.isNotBlank() }
@@ -50,10 +63,16 @@ internal fun fullScreenVersion(name: String?, code: Long?): String? {
     }
 }
 
-internal fun fullScreenPreviousVersion(currentName: String, currentCode: Long, previousName: String?, previousCode: Long?): String? {
+internal fun fullScreenPreviousVersion(
+    currentName: String,
+    currentCode: Long,
+    previousName: String?,
+    previousCode: Long?,
+    hideIdenticalComparisons: Boolean,
+): String? {
     val nameChanged = !previousName.isNullOrBlank() && currentName.isNotBlank() && currentName != previousName
     val codeChanged = previousCode != null && currentCode != previousCode
-    return if (nameChanged || codeChanged) fullScreenVersion(previousName, previousCode) else null
+    return if (!hideIdenticalComparisons || nameChanged || codeChanged) fullScreenVersion(previousName, previousCode) else null
 }
 
 /**
@@ -78,7 +97,7 @@ fun CouiFullScreenAppHeader(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(top = 4.dp, bottom = 20.dp),
+            .padding(top = 4.dp, bottom = FullScreenAppHeaderBottomPadding),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         val iconShape = SquircleShape(AppIconCorner)
@@ -153,12 +172,45 @@ fun CouiFullScreenAppHeader(
         AnimatedAppMetadataLine(
             text = versionText,
             modifier = Modifier.padding(top = 4.dp, start = 32.dp, end = 32.dp),
+            textModifier = versionMarquee(),
         )
     }
 }
 
 @Composable
-private fun AnimatedAppMetadataLine(text: String, modifier: Modifier = Modifier) {
+private fun versionMarquee(): Modifier {
+    var textWidth by remember { mutableIntStateOf(0) }
+    return Modifier
+        .graphicsLayer {
+            compositingStrategy = if (textWidth > size.width) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+        }
+        .drawWithCache {
+            val fadeMask = if (textWidth > size.width && size.width > 0f) {
+                val edge = (12.dp.toPx() / size.width).coerceAtMost(0.5f)
+                Brush.horizontalGradient(
+                    0f to Color.Transparent,
+                    edge to Color.Black,
+                    1f - edge to Color.Black,
+                    1f to Color.Transparent,
+                )
+            } else {
+                null
+            }
+            onDrawWithContent {
+                drawContent()
+                fadeMask?.let { drawRect(brush = it, blendMode = BlendMode.DstIn) }
+            }
+        }
+        .basicMarquee(
+            iterations = Int.MAX_VALUE,
+            repeatDelayMillis = 1_500,
+            velocity = 16.dp,
+        )
+        .onSizeChanged { textWidth = it.width }
+}
+
+@Composable
+private fun AnimatedAppMetadataLine(text: String, modifier: Modifier = Modifier, textModifier: Modifier = Modifier) {
     AnimatedContent(
         targetState = text,
         modifier = modifier,
@@ -169,6 +221,7 @@ private fun AnimatedAppMetadataLine(text: String, modifier: Modifier = Modifier)
         if (line == text) {
             Text(
                 text = line,
+                modifier = textModifier,
                 style = COUITheme.textStyles.bodyS,
                 color = COUITheme.colorScheme.labelSecondaryVariant,
                 textAlign = TextAlign.Center,
