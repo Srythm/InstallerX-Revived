@@ -4,8 +4,9 @@ package com.rosan.installer.data.settings.repository
 
 import android.os.Build
 import androidx.datastore.preferences.core.Preferences
-import com.rosan.installer.core.env.AppConfig
 import com.rosan.installer.data.settings.local.datastore.AppDataStore
+import com.rosan.installer.data.settings.mapper.resolveUiFamily
+import com.rosan.installer.data.settings.mapper.toLegacyUseCoui
 import com.rosan.installer.domain.device.provider.DeviceCapabilityProvider
 import com.rosan.installer.domain.settings.model.app.NamedPackage
 import com.rosan.installer.domain.settings.model.app.SharedUid
@@ -23,6 +24,7 @@ import com.rosan.installer.domain.settings.model.preferences.SmartAuthorizerPref
 import com.rosan.installer.domain.settings.model.preferences.theme.PaletteStyle
 import com.rosan.installer.domain.settings.model.preferences.theme.ThemeColorSpec
 import com.rosan.installer.domain.settings.model.preferences.theme.ThemeMode
+import com.rosan.installer.domain.settings.model.preferences.theme.UiFamily
 import com.rosan.installer.domain.settings.repository.AppSettingsRepository
 import com.rosan.installer.domain.settings.repository.BooleanSetting
 import com.rosan.installer.domain.settings.repository.IntSetting
@@ -53,6 +55,8 @@ class AppSettingsRepositoryImpl(
         } else {
             rawGithubUpdateChannel
         }
+
+        val uiFamily = resolveUiFamily(prefs[AppDataStore.UI_FAMILY], prefs[AppDataStore.UI_USE_COUI])
 
         // Map all preferences explicitly by key. Order no longer matters.
         AppPreferences(
@@ -92,10 +96,12 @@ class AppSettingsRepositoryImpl(
                 value = prefs[AppDataStore.SMART_AUTHORIZER_CANDIDATES].orEmpty(),
                 isSessionInstallSupported = capabilityProvider.isSessionInstallSupported,
             ),
-            showCouiUI = prefs[AppDataStore.UI_USE_MIUIX] ?: false,
+            uiFamily = uiFamily,
             preferSystemIcon = prefs[AppDataStore.PREFER_SYSTEM_ICON_FOR_INSTALL] ?: false,
             showLauncherIcon = prefs[AppDataStore.SHOW_LAUNCHER_ICON] ?: true,
             userSetLSPosedActive = prefs[AppDataStore.USER_SET_LSPOSED_ACTIVE] ?: false,
+            showArchitectureInfo = prefs[AppDataStore.SHOW_ARCHITECTURE_INFO] ?: true,
+            scanBundleArchitectures = prefs[AppDataStore.SCAN_BUNDLE_ARCHITECTURES] ?: true,
             detectXposedModule = prefs[AppDataStore.DETECT_XPOSED_MODULE] ?: true,
             quickOpenLSPosed = prefs[AppDataStore.QUICK_OPEN_LSPOSED] ?: true,
 
@@ -121,6 +127,8 @@ class AppSettingsRepositoryImpl(
                 emptyList(),
             ),
             // Uninstaller
+            uninstallAuthorizer = Authorizer.fromValueOrDefault(prefs[AppDataStore.UNINSTALL_AUTHORIZER].orEmpty()),
+            uninstallCustomCommand = prefs[AppDataStore.UNINSTALL_CUSTOM_COMMAND].orEmpty(),
             uninstallFlags = prefs[AppDataStore.UNINSTALL_FLAGS] ?: 0,
             // Network
             networkSourceMode = NetworkSourceMode.fromValue(
@@ -145,9 +153,6 @@ class AppSettingsRepositoryImpl(
             labShowFilePath = prefs[AppDataStore.LAB_SHOW_FILE_PATH] ?: false,
             labShowInstallInitiator = prefs[AppDataStore.LAB_SHOW_INSTALL_INITIATOR] ?: false,
             labInstallWithoutUserAction = prefs[AppDataStore.LAB_INSTALL_WITHOUT_USER_ACTION] ?: false,
-            labRespectPlatformInstallPolicy =
-                AppConfig.isRespectPlatformInstallPolicyAvailable &&
-                    (prefs[AppDataStore.LAB_RESPECT_PLATFORM_INSTALL_POLICY] ?: false),
             labShizukuNonAdbInstall = prefs[AppDataStore.LAB_SHIZUKU_NON_ADB_INSTALL] ?: false,
             labEnableAbiOverride = prefs[AppDataStore.LAB_ENABLE_ABI_OVERRIDE] ?: false,
             labTryDifferentArchitecture = prefs[AppDataStore.LAB_TRY_DIFFERENT_ARCHITECTURE] ?: false,
@@ -160,14 +165,14 @@ class AppSettingsRepositoryImpl(
             ),
             colorSpec = ThemeColorSpec.fromValueOrDefault(prefs[AppDataStore.THEME_COLOR_SPEC] ?: ThemeColorSpec.SPEC_2025.name),
             useDynamicColor = prefs[AppDataStore.THEME_USE_DYNAMIC_COLOR] ?: true,
-            useCouiMonet = prefs[AppDataStore.UI_USE_MIUIX_MONET] ?: false,
+            useCouiMonet = prefs[AppDataStore.UI_USE_COUI_MONET] ?: false,
             useAppleFloatingBar = prefs[AppDataStore.UI_USE_APPLE_FLOATING_BAR] ?: false,
             seedColorInt = prefs[AppDataStore.THEME_SEED_COLOR] ?: DEFAULT_SEED_COLOR,
             wallpaperSeedColorInt = prefs[AppDataStore.THEME_WALLPAPER_SEED_COLOR] ?: 0,
             useDynColorFollowPkgIcon = prefs[AppDataStore.UI_DYN_COLOR_FOLLOW_PKG_ICON] ?: false,
             useDynColorFollowPkgIconForLiveActivity = prefs[AppDataStore.LIVE_ACTIVITY_DYN_COLOR_FOLLOW_PKG_ICON] ?: false,
-            useBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                (prefs[AppDataStore.UI_USE_BLUR] ?: true),
+            // Every UI family follows the stored preference; blur falls back to solid surfaces when disabled.
+            useBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && (prefs[AppDataStore.UI_USE_BLUR] ?: true),
             predictiveBackAnimation = PredictiveBackAnimation.fromValueOrDefault(
                 prefs[AppDataStore.PREDICTIVE_BACK_ANIMATION] ?: PredictiveBackAnimation.AOSP.value,
             ),
@@ -191,13 +196,7 @@ class AppSettingsRepositoryImpl(
 
     override suspend fun putBoolean(setting: BooleanSetting, value: Boolean) = appDataStore.putBoolean(booleanKey(setting), value)
 
-    override fun getBoolean(setting: BooleanSetting, default: Boolean): Flow<Boolean> = appDataStore.getBoolean(booleanKey(setting), default).map { value ->
-        if (setting == BooleanSetting.LabRespectPlatformInstallPolicy) {
-            value && AppConfig.isRespectPlatformInstallPolicyAvailable
-        } else {
-            value
-        }
-    }
+    override fun getBoolean(setting: BooleanSetting, default: Boolean): Flow<Boolean> = appDataStore.getBoolean(booleanKey(setting), default)
 
     override suspend fun putNamedPackageList(setting: NamedPackageListSetting, packages: List<NamedPackage>) = appDataStore.putNamedPackageList(namedPackageListKey(setting), packages)
 
@@ -216,11 +215,15 @@ class AppSettingsRepositoryImpl(
 
     override suspend fun updateUninstallFlags(transform: (Int) -> Int) = appDataStore.updateUninstallFlags(transform)
 
+    override suspend fun putUiFamily(family: UiFamily) = appDataStore.putUiFamily(family.name, family.toLegacyUseCoui())
+
     private fun stringKey(setting: StringSetting): Preferences.Key<String> = when (setting) {
         StringSetting.ThemeMode -> AppDataStore.THEME_MODE
         StringSetting.ThemePaletteStyle -> AppDataStore.THEME_PALETTE_STYLE
         StringSetting.ThemeColorSpec -> AppDataStore.THEME_COLOR_SPEC
         StringSetting.Authorizer -> AppDataStore.AUTHORIZER
+        StringSetting.UninstallAuthorizer -> AppDataStore.UNINSTALL_AUTHORIZER
+        StringSetting.UninstallCustomCommand -> AppDataStore.UNINSTALL_CUSTOM_COMMAND
         StringSetting.CustomizeAuthorizer -> AppDataStore.CUSTOMIZE_AUTHORIZER
         StringSetting.ApplyOrderType -> AppDataStore.APPLY_ORDER_TYPE
         StringSetting.LabRootImplementation -> AppDataStore.LAB_ROOT_IMPLEMENTATION
@@ -258,9 +261,9 @@ class AppSettingsRepositoryImpl(
 
         BooleanSetting.ThemeUseDynamicColor -> AppDataStore.THEME_USE_DYNAMIC_COLOR
 
-        BooleanSetting.UiUseCoui -> AppDataStore.UI_USE_MIUIX
+        BooleanSetting.UiUseCoui -> AppDataStore.UI_USE_COUI
 
-        BooleanSetting.UiUseCouiMonet -> AppDataStore.UI_USE_MIUIX_MONET
+        BooleanSetting.UiUseCouiMonet -> AppDataStore.UI_USE_COUI_MONET
 
         BooleanSetting.UiUseAppleFloatingBar -> AppDataStore.UI_USE_APPLE_FLOATING_BAR
 
@@ -346,13 +349,15 @@ class AppSettingsRepositoryImpl(
 
         BooleanSetting.LabInstallWithoutUserAction -> AppDataStore.LAB_INSTALL_WITHOUT_USER_ACTION
 
-        BooleanSetting.LabRespectPlatformInstallPolicy -> AppDataStore.LAB_RESPECT_PLATFORM_INSTALL_POLICY
-
         BooleanSetting.LabShizukuNonAdbInstall -> AppDataStore.LAB_SHIZUKU_NON_ADB_INSTALL
 
         BooleanSetting.LabEnableAbiOverride -> AppDataStore.LAB_ENABLE_ABI_OVERRIDE
 
         BooleanSetting.LabTryDifferentArchitecture -> AppDataStore.LAB_TRY_DIFFERENT_ARCHITECTURE
+
+        BooleanSetting.ShowArchitectureInfo -> AppDataStore.SHOW_ARCHITECTURE_INFO
+
+        BooleanSetting.ScanBundleArchitectures -> AppDataStore.SCAN_BUNDLE_ARCHITECTURES
 
         BooleanSetting.DetectXposedModule -> AppDataStore.DETECT_XPOSED_MODULE
 

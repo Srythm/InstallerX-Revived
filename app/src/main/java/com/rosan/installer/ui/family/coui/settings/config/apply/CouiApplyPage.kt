@@ -1,0 +1,481 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2025-2026 InstallerX Revived contributors
+package com.rosan.installer.ui.family.coui.settings.config.apply
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.rosan.installer.R
+import com.rosan.installer.ui.core.icons.AppIcons
+import com.rosan.installer.ui.family.coui.theme.getCouiAppBarColor
+import com.rosan.installer.ui.family.coui.theme.installerCouiBlurEffect
+import com.rosan.installer.ui.family.coui.theme.rememberCouiBlurBackdrop
+import com.rosan.installer.ui.family.coui.widgets.CouiBackButton
+import com.rosan.installer.ui.family.coui.widgets.CouiDropdown
+import com.rosan.installer.ui.family.coui.widgets.CouiSettingsGroupItem
+import com.rosan.installer.ui.feature.settings.config.apply.ApplyViewAction
+import com.rosan.installer.ui.feature.settings.config.apply.ApplyViewApp
+import com.rosan.installer.ui.feature.settings.config.apply.ApplyViewModel
+import com.rosan.installer.ui.feature.settings.config.apply.ApplyViewState
+import com.rosan.installer.ui.feature.settings.config.apply.ViewContent
+import com.rosan.installer.ui.navigation.LocalNavigator
+import io.github.suqi8.coui.kmp.basic.COUIScrollBehavior
+import io.github.suqi8.coui.kmp.basic.DropdownEntry
+import io.github.suqi8.coui.kmp.basic.DropdownItem
+import io.github.suqi8.coui.kmp.basic.FloatingActionButton
+import io.github.suqi8.coui.kmp.basic.Icon
+import io.github.suqi8.coui.kmp.basic.InfiniteProgressIndicator
+import io.github.suqi8.coui.kmp.basic.InputField
+import io.github.suqi8.coui.kmp.basic.PullToRefresh
+import io.github.suqi8.coui.kmp.basic.Scaffold
+import io.github.suqi8.coui.kmp.basic.Text
+import io.github.suqi8.coui.kmp.basic.TopAppBar
+import io.github.suqi8.coui.kmp.icon.COUIIcons
+import io.github.suqi8.coui.kmp.icon.extended.Close
+import io.github.suqi8.coui.kmp.icon.extended.More
+import io.github.suqi8.coui.kmp.menu.WindowIconDropdownMenu
+import io.github.suqi8.coui.kmp.preference.SwitchPreference
+import io.github.suqi8.coui.kmp.theme.COUITheme
+import io.github.suqi8.coui.kmp.utils.overScrollVertical
+import io.github.suqi8.coui.kmp.utils.scrollEndHaptic
+import kotlinx.coroutines.launch
+import org.koin.androidx.compose.koinViewModel
+import org.koin.core.parameter.parametersOf
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+
+@Composable
+fun CouiApplyPage(id: Long, useBlur: Boolean, viewModel: ApplyViewModel = koinViewModel { parametersOf(id) }) {
+    val navigator = LocalNavigator.current
+    val uiState by viewModel.state.collectAsStateWithLifecycle()
+    val coroutineScope = rememberCoroutineScope()
+    val lazyListState = rememberLazyListState()
+    val scrollBehavior = COUIScrollBehavior()
+
+    val showFloating by remember {
+        derivedStateOf {
+            lazyListState.firstVisibleItemIndex > 0 || lazyListState.firstVisibleItemScrollOffset > 0
+        }
+    }
+
+    val layoutDirection = LocalLayoutDirection.current
+    val horizontalSafeInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).asPaddingValues()
+
+    val topBarBackdrop = rememberCouiBlurBackdrop(useBlur)
+
+    Scaffold(
+        topBar = {
+            Column(
+                modifier = Modifier
+                    .installerCouiBlurEffect(topBarBackdrop)
+                    .background(topBarBackdrop.getCouiAppBarColor())
+                    .pointerInput(Unit) { detectTapGestures(onTap = {}) },
+            ) {
+                TopAppBar(
+                    color = Color.Transparent,
+                    scrollBehavior = scrollBehavior,
+                    title = stringResource(R.string.config_scope),
+                    navigationIcon = {
+                        CouiBackButton(
+                            icon = COUIIcons.Close,
+                            onClick = { navigator.pop() },
+                        )
+                    },
+                    actions = { TopAppBarActions(viewModel = viewModel, uiState = uiState) },
+                )
+                Spacer(modifier = Modifier.size(6.dp))
+                InputField(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            start = 16.dp + horizontalSafeInsets.calculateStartPadding(
+                                layoutDirection,
+                            ),
+                            end = 16.dp + horizontalSafeInsets.calculateEndPadding(layoutDirection),
+                        )
+                        .padding(bottom = 8.dp),
+                    query = uiState.search,
+                    onQueryChange = { viewModel.dispatch(ApplyViewAction.Search(it)) },
+                    label = stringResource(R.string.search),
+                    expanded = false,
+                    onExpandedChange = {},
+                    onSearch = {},
+                )
+
+                data class OrderData(val labelResId: Int, val type: ApplyViewState.OrderType)
+
+                val orderOptions = remember {
+                    listOf(
+                        OrderData(R.string.sort_by_label, ApplyViewState.OrderType.Label),
+                        OrderData(R.string.sort_by_package_name, ApplyViewState.OrderType.PackageName),
+                        OrderData(R.string.sort_by_install_time, ApplyViewState.OrderType.FirstInstallTime),
+                    )
+                }
+
+                val dropdownItems = orderOptions.map { stringResource(it.labelResId) }
+                val selectedIndex = orderOptions.indexOfFirst { it.type == uiState.orderType }.coerceAtLeast(0)
+
+                Box(
+                    modifier = Modifier
+                        .padding(
+                            start = 6.dp + horizontalSafeInsets.calculateStartPadding(
+                                layoutDirection,
+                            ),
+                            end = 6.dp + horizontalSafeInsets.calculateEndPadding(layoutDirection),
+                        )
+                        .padding(bottom = 6.dp),
+                ) {
+                    CouiDropdown(
+                        items = dropdownItems,
+                        selectedIndex = selectedIndex,
+                        onSelectedIndexChange = { newIndex ->
+                            val newOrderType = orderOptions[newIndex].type
+                            viewModel.dispatch(ApplyViewAction.Order(newOrderType))
+                        },
+                    )
+                }
+            }
+        },
+        floatingActionButton = {
+            AnimatedVisibility(
+                visible = showFloating,
+                enter = scaleIn(),
+                exit = scaleOut(),
+                modifier = Modifier.padding(bottom = 16.dp),
+            ) {
+                FloatingActionButton(
+                    modifier = Modifier.padding(end = 16.dp),
+                    containerColor = COUITheme.colorScheme.surface,
+                    onClick = {
+                        coroutineScope.launch {
+                            lazyListState.animateScrollToItem(0)
+                        }
+                    },
+                ) {
+                    Icon(
+                        imageVector = AppIcons.ArrowUp,
+                        contentDescription = null,
+                        tint = COUITheme.colorScheme.primary,
+                    )
+                }
+            }
+        },
+    ) { paddingValues ->
+        Box(modifier = Modifier.fillMaxSize()) {
+            when {
+                uiState.apps.progress is ViewContent.Progress.Loading && uiState.apps.data.isEmpty() -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(paddingValues),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            InfiniteProgressIndicator()
+                            Text(
+                                text = stringResource(id = R.string.loading),
+                                style = COUITheme.textStyles.bodyXL,
+                            )
+                        }
+                    }
+                }
+
+                else -> {
+                    val refreshing = uiState.apps.progress is ViewContent.Progress.Loading
+
+                    val appliedPackageSet by remember(uiState.appEntities.data) {
+                        derivedStateOf {
+                            uiState.appEntities.data.map { it.packageName }.toHashSet()
+                        }
+                    }
+                    val unknownLabel = stringResource(R.string.config_scope_unknown)
+
+                    PullToRefresh(
+                        isRefreshing = refreshing,
+                        onRefresh = { viewModel.dispatch(ApplyViewAction.LoadApps) },
+                        modifier = Modifier.fillMaxSize(),
+                        topAppBarScrollBehavior = scrollBehavior,
+                        contentPadding = paddingValues,
+                        refreshTexts = listOf(
+                            stringResource(R.string.pull_to_refresh_hint1),
+                            stringResource(R.string.pull_to_refresh_hint2),
+                            stringResource(R.string.pull_to_refresh_hint3),
+                            stringResource(R.string.pull_to_refresh_hint4),
+                        ),
+                    ) {
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .then(topBarBackdrop?.let { Modifier.layerBackdrop(it) } ?: Modifier)
+                                .scrollEndHaptic()
+                                .overScrollVertical()
+                                .nestedScroll(scrollBehavior.nestedScrollConnection),
+                            state = lazyListState,
+                            contentPadding = PaddingValues(
+                                start = horizontalSafeInsets.calculateStartPadding(layoutDirection),
+                                top = paddingValues.calculateTopPadding() + 8.dp,
+                                end = horizontalSafeInsets.calculateEndPadding(layoutDirection),
+                                bottom = paddingValues.calculateBottomPadding(),
+                            ),
+                            overscrollEffect = null,
+                        ) {
+                            val apps = uiState.checkedApps
+                            val showUnknown = uiState.showUnknownScope &&
+                                (uiState.search.isBlank() || unknownLabel.contains(uiState.search, ignoreCase = true))
+
+                            if (showUnknown) {
+                                item(
+                                    key = "unknown_scope",
+                                    contentType = "scope_item",
+                                ) {
+                                    val isApplied = appliedPackageSet.contains(null)
+                                    UnknownScopeItemWidget(
+                                        modifier = Modifier.padding(horizontal = 16.dp),
+                                        title = unknownLabel,
+                                        isApplied = isApplied,
+                                        onToggle = { isChecked ->
+                                            viewModel.dispatch(ApplyViewAction.ApplyPackageName(null, isChecked))
+                                        },
+                                    )
+                                }
+                            }
+
+                            if (showUnknown && apps.isNotEmpty()) {
+                                item(
+                                    key = "unknown_apps_group_spacing",
+                                    contentType = "scope_group_spacing",
+                                ) {
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                }
+                            }
+
+                            itemsIndexed(
+                                items = apps,
+                                key = { _, app -> app.packageName },
+                                contentType = { _, _ -> "app_item" },
+                            ) { index, app ->
+                                // Rows are drawn as one joined group: CouiSettingsGroupItem rounds
+                                // the first and last row and keeps the rows between them square.
+                                val isApplied = appliedPackageSet.contains(app.packageName)
+                                val iconBitmap by produceState(
+                                    initialValue = viewModel.peekIcon(app),
+                                    key1 = app.packageName,
+                                    key2 = app.lastUpdateTime,
+                                ) {
+                                    if (value == null) {
+                                        value = viewModel.loadIcon(app)
+                                    }
+                                }
+
+                                ItemWidget(
+                                    modifier = Modifier
+                                        .padding(horizontal = 16.dp)
+                                        .zIndex(-index.toFloat())
+                                        .animateItem(
+                                            fadeInSpec = null,
+                                            fadeOutSpec = null,
+                                            placementSpec = spring(
+                                                stiffness = Spring.StiffnessMediumLow,
+                                                visibilityThreshold = IntOffset.VisibilityThreshold,
+                                            ),
+                                        ),
+                                    app = app,
+                                    icon = iconBitmap, // Pass the managed state
+                                    isApplied = isApplied,
+                                    index = index,
+                                    count = apps.size,
+                                    onToggle = { isChecked ->
+                                        viewModel.dispatch(ApplyViewAction.ApplyPackageName(app.packageName, isChecked))
+                                    },
+                                    showPackageName = uiState.showPackageName,
+                                )
+                            }
+                            item { Spacer(modifier = Modifier.navigationBarsPadding()) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ItemWidget(
+    modifier: Modifier = Modifier,
+    app: ApplyViewApp,
+    icon: ImageBitmap?,
+    isApplied: Boolean,
+    index: Int,
+    count: Int,
+    onToggle: (Boolean) -> Unit,
+    showPackageName: Boolean,
+) {
+    CouiSettingsGroupItem(
+        index = index,
+        count = count,
+        modifier = modifier,
+    ) {
+        SwitchPreference(
+            title = app.label ?: app.packageName,
+            summary = app.packageName.takeIf { showPackageName },
+            checked = isApplied,
+            onCheckedChange = onToggle,
+            startAction = {
+                if (icon != null) {
+                    Image(
+                        bitmap = icon,
+                        modifier = Modifier.size(40.dp),
+                        contentDescription = null,
+                    )
+                } else {
+                    Box(modifier = Modifier.size(40.dp))
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun UnknownScopeItemWidget(
+    modifier: Modifier = Modifier,
+    title: String,
+    isApplied: Boolean,
+    onToggle: (Boolean) -> Unit,
+) {
+    CouiSettingsGroupItem(
+        index = 0,
+        count = 1,
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        SwitchPreference(
+            title = title,
+            checked = isApplied,
+            onCheckedChange = onToggle,
+            startAction = {
+                Icon(
+                    imageVector = AppIcons.InstallSource,
+                    contentDescription = null,
+                    modifier = Modifier.size(40.dp),
+                    tint = COUITheme.colorScheme.primary,
+                )
+            },
+        )
+    }
+}
+
+@Composable
+private fun TopAppBarActions(viewModel: ApplyViewModel, uiState: ApplyViewState) {
+    val reverseText = stringResource(R.string.sort_by_reverse_order)
+    val selectedFirstText = stringResource(R.string.sort_by_selected_first)
+    val systemAppText = stringResource(R.string.sort_by_show_system_app)
+    val packageNameText = stringResource(R.string.sort_by_show_package_name)
+    val unknownScopeText = stringResource(R.string.sort_by_show_unknown_scope)
+    val menuEntries = remember(
+        uiState.orderInReverse,
+        uiState.selectedFirst,
+        uiState.showSystemApp,
+        uiState.showPackageName,
+        uiState.showUnknownScope,
+        reverseText,
+        selectedFirstText,
+        systemAppText,
+        packageNameText,
+        unknownScopeText,
+    ) {
+        listOf(
+            DropdownEntry(
+                items = listOf(
+                    DropdownItem(
+                        text = reverseText,
+                        selected = uiState.orderInReverse,
+                        onClick = { viewModel.dispatch(ApplyViewAction.OrderInReverse(!uiState.orderInReverse)) },
+                    ),
+                    DropdownItem(
+                        text = selectedFirstText,
+                        selected = uiState.selectedFirst,
+                        onClick = { viewModel.dispatch(ApplyViewAction.SelectedFirst(!uiState.selectedFirst)) },
+                    ),
+                    DropdownItem(
+                        text = systemAppText,
+                        selected = uiState.showSystemApp,
+                        onClick = { viewModel.dispatch(ApplyViewAction.ShowSystemApp(!uiState.showSystemApp)) },
+                    ),
+                    DropdownItem(
+                        text = packageNameText,
+                        selected = uiState.showPackageName,
+                        onClick = { viewModel.dispatch(ApplyViewAction.ShowPackageName(!uiState.showPackageName)) },
+                    ),
+                ),
+            ),
+            DropdownEntry(
+                items = listOf(
+                    DropdownItem(
+                        text = unknownScopeText,
+                        selected = uiState.showUnknownScope,
+                        onClick = { viewModel.dispatch(ApplyViewAction.ShowUnknownScope(!uiState.showUnknownScope)) },
+                    ),
+                ),
+            ),
+        )
+    }
+
+    WindowIconDropdownMenu(
+        entries = menuEntries,
+        collapseOnSelection = false,
+    ) {
+        Icon(
+            imageVector = COUIIcons.More,
+            tint = COUITheme.colorScheme.labelPrimary,
+            contentDescription = stringResource(R.string.menu),
+        )
+    }
+}

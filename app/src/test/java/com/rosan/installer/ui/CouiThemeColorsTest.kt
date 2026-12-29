@@ -5,7 +5,7 @@ package com.rosan.installer.ui
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
-import com.rosan.installer.ui.theme.toCouiColors
+import com.rosan.installer.ui.family.coui.theme.toCouiColors
 import io.github.suqi8.coui.kmp.theme.lightColorScheme as couiLightColorScheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals

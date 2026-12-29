@@ -4,13 +4,14 @@ import android.os.Build
 import com.rosan.installer.domain.settings.model.preferences.theme.PaletteStyle
 import com.rosan.installer.domain.settings.model.preferences.theme.ThemeColorSpec
 import com.rosan.installer.domain.settings.model.preferences.theme.ThemeMode
+import com.rosan.installer.domain.settings.model.preferences.theme.UiFamily
 
 /**
  * A shared data class to hold the theme-related UI state.
  */
 data class ThemeState(
     val isLoaded: Boolean = false,
-    val useCoui: Boolean = false,
+    val uiFamily: UiFamily = UiFamily.MATERIAL3,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val useAmoled: Boolean = false,
     val paletteStyle: PaletteStyle = PaletteStyle.TonalSpot,

@@ -15,6 +15,7 @@ import com.rosan.installer.domain.settings.model.preferences.RootMode
 import com.rosan.installer.domain.settings.model.preferences.theme.PaletteStyle
 import com.rosan.installer.domain.settings.model.preferences.theme.ThemeColorSpec
 import com.rosan.installer.domain.settings.model.preferences.theme.ThemeMode
+import com.rosan.installer.domain.settings.model.preferences.theme.UiFamily
 
 /**
  * A neutral [AppPreferences] for tests that need a real snapshot instead of a
@@ -53,16 +54,20 @@ fun testAppPreferences(checkSourceStamp: Boolean = false) = AppPreferences(
     longClickBackgroundInstall = false,
     tryMultipleAuthorizersOnInstall = false,
     smartAuthorizerCandidates = emptyList(),
-    showCouiUI = false,
+    uiFamily = UiFamily.MATERIAL3,
     preferSystemIcon = false,
     showLauncherIcon = false,
     userSetLSPosedActive = false,
+    showArchitectureInfo = false,
+    scanBundleArchitectures = false,
     detectXposedModule = false,
     quickOpenLSPosed = false,
     managedInstallerPackages = emptyList(),
     managedBlacklistPackages = emptyList(),
     managedSharedUserIdBlacklist = emptyList(),
     managedSharedUserIdExemptedPackages = emptyList(),
+    uninstallAuthorizer = Authorizer.Global,
+    uninstallCustomCommand = "",
     uninstallFlags = 0,
     networkSourceMode = NetworkSourceMode.entries.first(),
     networkSourceModeWarningAcknowledged = false,
@@ -81,7 +86,6 @@ fun testAppPreferences(checkSourceStamp: Boolean = false) = AppPreferences(
     labShowFilePath = false,
     labShowInstallInitiator = false,
     labInstallWithoutUserAction = false,
-    labRespectPlatformInstallPolicy = false,
     labShizukuNonAdbInstall = false,
     labEnableAbiOverride = false,
     labTryDifferentArchitecture = false,

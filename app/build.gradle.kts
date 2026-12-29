@@ -7,7 +7,7 @@ plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.room)
     alias(libs.plugins.kotlin.serialization)
-    alias(libs.plugins.compose.compiler)
+    alias(libs.plugins.installerx.compose)
     alias(libs.plugins.aboutLibraries)
     alias(libs.plugins.baselineprofile)
 }
@@ -126,7 +126,6 @@ android {
 
     buildFeatures {
         buildConfig = true
-        compose = true
         aidl = true
     }
 
@@ -206,11 +205,12 @@ dependencies {
     implementation(libs.xz)
     implementation(libs.androidx.profileinstaller)
     implementation(files(apksignerJar))
-    "baselineProfile"(project(":baselineprofile"))
-    compileOnly(project(":hidden-api"))
+    "baselineProfile"(projects.baselineprofile)
+    compileOnly(projects.hiddenApi)
     implementation(libs.androidx.core)
     implementation(libs.androidx.biometric)
     implementation(libs.androidx.lifecycle)
+    implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.splashscreen)
@@ -221,7 +221,11 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.androidx.lifecycle.viewmodel.navigation3)
 
-    implementation(libs.compose.materialIcons)
+    // implementation(libs.androidx.navigation3.runtime)
+    /*    implementation(libs.androidx.navigationevent) {
+            exclude(group = "androidx.navigation", module = "navigationevent-compose")
+        }*/
+
     // Preview support only for debug builds
     debugImplementation(libs.compose.ui.tooling)
     debugImplementation(libs.compose.ui.test.manifest)
@@ -246,7 +250,9 @@ dependencies {
 
     implementation(libs.iamr0s.dhizuku.api)
 
-    implementation(project(":app-process"))
+    implementation(projects.appProcess)
+    implementation(projects.uiCore)
+    implementation(projects.uiMd3)
 
     // aboutlibraries
     implementation(libs.aboutlibraries.core)

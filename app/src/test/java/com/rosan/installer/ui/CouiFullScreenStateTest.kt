@@ -3,14 +3,14 @@
 package com.rosan.installer.ui
 
 import com.rosan.installer.domain.settings.model.config.InstallMode
-import com.rosan.installer.ui.page.coui.installer.fullscreen.FullScreenPage
-import com.rosan.installer.ui.page.coui.installer.fullscreen.FullScreenSubPage
-import com.rosan.installer.ui.page.coui.installer.fullscreen.StageBucket
-import com.rosan.installer.ui.page.coui.installer.fullscreen.fullScreenPreviousVersion
-import com.rosan.installer.ui.page.coui.installer.fullscreen.fullScreenProgress
-import com.rosan.installer.ui.page.coui.installer.fullscreen.fullScreenVersion
-import com.rosan.installer.ui.page.coui.installer.fullscreen.stageBucketOf
-import com.rosan.installer.ui.page.main.installer.InstallerStage
+import com.rosan.installer.ui.family.coui.installer.fullscreen.FullScreenPage
+import com.rosan.installer.ui.family.coui.installer.fullscreen.FullScreenSubPage
+import com.rosan.installer.ui.family.coui.installer.fullscreen.StageBucket
+import com.rosan.installer.ui.family.coui.installer.fullscreen.fullScreenPreviousVersion
+import com.rosan.installer.ui.family.coui.installer.fullscreen.fullScreenProgress
+import com.rosan.installer.ui.family.coui.installer.fullscreen.fullScreenVersion
+import com.rosan.installer.ui.family.coui.installer.fullscreen.stageBucketOf
+import com.rosan.installer.ui.feature.installer.InstallerStage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull

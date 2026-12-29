@@ -1,0 +1,631 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2025-2026 InstallerX Revived contributors
+package com.rosan.installer.ui.family.coui.settings.preferred.theme
+
+import android.annotation.SuppressLint
+import android.os.Build
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.rosan.installer.R
+import com.rosan.installer.domain.settings.model.preferences.PredictiveBackAnimation
+import com.rosan.installer.domain.settings.model.preferences.PredictiveBackExitDirection
+import com.rosan.installer.domain.settings.model.preferences.theme.PaletteStyle
+import com.rosan.installer.domain.settings.model.preferences.theme.ThemeColorSpec
+import com.rosan.installer.domain.settings.model.preferences.theme.ThemeMode
+import com.rosan.installer.domain.settings.model.preferences.theme.UiFamily
+import com.rosan.installer.ui.core.color.PresetColors
+import com.rosan.installer.ui.family.coui.theme.CouiProgressiveTopBarGlow
+import com.rosan.installer.ui.family.coui.theme.getCouiAppBarColor
+import com.rosan.installer.ui.family.coui.theme.rememberCouiBlurBackdrop
+import com.rosan.installer.ui.family.coui.widgets.CouiBackButton
+import com.rosan.installer.ui.family.coui.widgets.CouiPopupBlurScope
+import com.rosan.installer.ui.family.coui.widgets.CouiSettingsCard
+import com.rosan.installer.ui.family.coui.widgets.CouiSwitchWidget
+import com.rosan.installer.ui.family.md3.widget.card.ColorSwatchPreview
+import com.rosan.installer.ui.feature.settings.preferred.theme.ThemeSettingsAction
+import com.rosan.installer.ui.feature.settings.preferred.theme.ThemeSettingsViewModel
+import com.rosan.installer.ui.navigation.LocalNavigator
+import com.rosan.installer.ui.util.titleRes
+import io.github.suqi8.coui.kmp.basic.COUIScrollBehavior
+import io.github.suqi8.coui.kmp.basic.DropdownItem
+import io.github.suqi8.coui.kmp.basic.Scaffold
+import io.github.suqi8.coui.kmp.basic.SmallTitle
+import io.github.suqi8.coui.kmp.basic.TopAppBar
+import io.github.suqi8.coui.kmp.preference.OverlaySpinnerPreference
+import io.github.suqi8.coui.kmp.theme.COUITheme
+import io.github.suqi8.coui.kmp.utils.overScrollVertical
+import io.github.suqi8.coui.kmp.utils.scrollEndHaptic
+import org.koin.androidx.compose.koinViewModel
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+
+@Composable
+fun COUIThemeSettingsPage(
+    viewModel: ThemeSettingsViewModel = koinViewModel(),
+) {
+    val navigator = LocalNavigator.current
+    val uiState by viewModel.state.collectAsStateWithLifecycle()
+    val scrollBehavior = COUIScrollBehavior()
+
+    val layoutDirection = LocalLayoutDirection.current
+    val horizontalSafeInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).asPaddingValues()
+
+    val topBarBackdrop = rememberCouiBlurBackdrop(uiState.useBlur)
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                color = topBarBackdrop.getCouiAppBarColor(),
+                glow = if (topBarBackdrop != null) {
+                    { CouiProgressiveTopBarGlow(backdrop = topBarBackdrop) }
+                } else {
+                    null
+                },
+                title = stringResource(R.string.theme_settings),
+                navigationIcon = {
+                    CouiBackButton(onClick = { navigator.pop() })
+                },
+                scrollBehavior = scrollBehavior,
+            )
+        },
+    ) { paddingValues ->
+        CouiPopupBlurScope(topBarBackdrop) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(topBarBackdrop?.let { Modifier.layerBackdrop(it) } ?: Modifier)
+                    .scrollEndHaptic()
+                    .overScrollVertical()
+                    .nestedScroll(scrollBehavior.nestedScrollConnection),
+                contentPadding = PaddingValues(
+                    start = horizontalSafeInsets.calculateStartPadding(layoutDirection),
+                    top = paddingValues.calculateTopPadding(),
+                    end = horizontalSafeInsets.calculateEndPadding(layoutDirection),
+                ),
+                overscrollEffect = null,
+            ) {
+                item { Spacer(modifier = Modifier.size(12.dp)) }
+                item { SmallTitle(stringResource(R.string.theme_settings_ui_style)) }
+                item {
+                    CouiSettingsCard(
+                        modifier = Modifier
+                            .padding(horizontal = 16.dp)
+                            .padding(bottom = 12.dp),
+                    ) {
+                        COUIThemeEngineWidget(
+                            currentFamily = uiState.uiFamily,
+                            onFamilyChange = { family ->
+                                viewModel.dispatch(ThemeSettingsAction.SetUiFamily(family))
+                            },
+                        )
+                        CouiSwitchWidget(
+                            title = stringResource(R.string.theme_settings_use_apple_floating_bar),
+                            description = stringResource(R.string.theme_settings_use_apple_floating_bar_desc),
+                            checked = uiState.useAppleFloatingBar,
+                            onCheckedChange = {
+                                viewModel.dispatch(ThemeSettingsAction.SetUseAppleFloatingBar(it))
+                            },
+                        )
+                    }
+                }
+                item { SmallTitle(stringResource(R.string.theme_settings_coui_ui)) }
+                item {
+                    CouiSettingsCard(
+                        modifier = Modifier
+                            .padding(horizontal = 16.dp)
+                            .padding(bottom = 12.dp),
+                    ) {
+                        COUIThemeModeWidget(
+                            currentThemeMode = uiState.themeMode,
+                            onThemeModeChange = { newMode ->
+                                viewModel.dispatch(ThemeSettingsAction.SetThemeMode(newMode))
+                            },
+                        )
+                        CouiSwitchWidget(
+                            title = stringResource(R.string.theme_settings_use_amoled),
+                            description = stringResource(R.string.theme_settings_use_amoled_desc),
+                            checked = uiState.useAmoled,
+                            onCheckedChange = { viewModel.dispatch(ThemeSettingsAction.SetUseAmoled(it)) },
+                        )
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            CouiSwitchWidget(
+                                title = stringResource(R.string.theme_settings_use_blur),
+                                description = stringResource(R.string.theme_settings_use_blur_desc),
+                                checked = uiState.useBlur,
+                                onCheckedChange = { viewModel.dispatch(ThemeSettingsAction.SetUseBlur(it)) },
+                            )
+                        }
+                        CouiSwitchWidget(
+                            title = stringResource(R.string.theme_settings_coui_custom_colors),
+                            description = stringResource(R.string.theme_settings_coui_custom_colors_desc),
+                            checked = uiState.useCouiMonet,
+                            onCheckedChange = {
+                                viewModel.dispatch(ThemeSettingsAction.SetUseCouiMonet(it))
+                            },
+                        )
+                        AnimatedVisibility(
+                            visible = uiState.useCouiMonet,
+                            enter = fadeIn() + expandVertically(),
+                            exit = fadeOut() + shrinkVertically(),
+                        ) {
+                            CouiSwitchWidget(
+                                title = stringResource(R.string.theme_settings_dynamic_color),
+                                description = stringResource(R.string.theme_settings_dynamic_color_desc),
+                                checked = uiState.useDynamicColor,
+                                onCheckedChange = {
+                                    viewModel.dispatch(ThemeSettingsAction.SetUseDynamicColor(it))
+                                },
+                            )
+                        }
+                        AnimatedVisibility(
+                            visible = uiState.useCouiMonet,
+                            enter = fadeIn() + expandVertically(),
+                            exit = fadeOut() + shrinkVertically(),
+                        ) {
+                            CouiPaletteStyleWidget(
+                                currentPaletteStyle = uiState.paletteStyle,
+                                onPaletteStyleChange = { newStyle ->
+                                    viewModel.dispatch(ThemeSettingsAction.SetPaletteStyle(newStyle))
+                                },
+                            )
+                        }
+                        AnimatedVisibility(
+                            visible = uiState.useCouiMonet,
+                            enter = fadeIn() + expandVertically(),
+                            exit = fadeOut() + shrinkVertically(),
+                        ) {
+                            CouiColorSpecWidget(
+                                currentColorSpec = uiState.colorSpec,
+                                currentPaletteStyle = uiState.paletteStyle,
+                                onColorSpecChange = { newSpec ->
+                                    viewModel.dispatch(ThemeSettingsAction.SetColorSpec(newSpec))
+                                },
+                            )
+                        }
+                        AnimatedVisibility(
+                            visible = uiState.useCouiMonet,
+                            enter = fadeIn() + expandVertically(),
+                            exit = fadeOut() + shrinkVertically(),
+                        ) {
+                            CouiSwitchWidget(
+                                title = stringResource(R.string.theme_settings_dynamic_color_follow_icon),
+                                description = stringResource(R.string.theme_settings_dynamic_color_follow_icon_desc),
+                                checked = uiState.useDynColorFollowPkgIcon,
+                                onCheckedChange = {
+                                    viewModel.dispatch(ThemeSettingsAction.SetDynColorFollowPkgIcon(it))
+                                },
+                            )
+                        }
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && uiState.showLiveActivity) {
+                            CouiSwitchWidget(
+                                title = stringResource(R.string.theme_settings_live_activity_dynamic_color_follow_icon),
+                                description = stringResource(R.string.theme_settings_live_activity_dynamic_color_follow_icon_desc),
+                                checked = uiState.useDynColorFollowPkgIconForLiveActivity,
+                                onCheckedChange = {
+                                    viewModel.dispatch(ThemeSettingsAction.SetDynColorFollowPkgIconForLiveActivity(it))
+                                },
+                            )
+                        }
+                    }
+                }
+
+                item {
+                    AnimatedVisibility(
+                        visible = uiState.useCouiMonet && (!uiState.useDynamicColor || Build.VERSION.SDK_INT < Build.VERSION_CODES.S),
+                        enter = fadeIn(animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)) +
+                            expandVertically(animationSpec = tween(durationMillis = 400, easing = FastOutSlowInEasing)),
+                        exit = fadeOut(animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing)) +
+                            shrinkVertically(animationSpec = tween(durationMillis = 350, easing = FastOutSlowInEasing)),
+                    ) {
+                        Column {
+                            SmallTitle(stringResource(R.string.theme_settings_theme_color))
+                            CouiSettingsCard(
+                                modifier = Modifier
+                                    .padding(horizontal = 16.dp)
+                                    .padding(bottom = 12.dp),
+                            ) {
+                                BoxWithConstraints(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 16.dp),
+                                ) {
+                                    val itemMinWidth = 88.dp
+                                    val columns = (this.maxWidth / itemMinWidth).toInt().coerceAtLeast(1)
+                                    val chunkedColors = uiState.availableColors.chunked(columns)
+
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        chunkedColors.forEach { rowItems ->
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.Center,
+                                            ) {
+                                                rowItems.forEach { rawColor ->
+                                                    Box(
+                                                        modifier = Modifier.weight(1f),
+                                                        contentAlignment = Alignment.Center,
+                                                    ) {
+                                                        ColorSwatchPreview(
+                                                            rawColor = rawColor,
+                                                            currentStyle = uiState.paletteStyle,
+                                                            colorSpec = uiState.colorSpec,
+                                                            textStyle = COUITheme.textStyles.bodyS,
+                                                            textColor = COUITheme.colorScheme.labelPrimary,
+                                                            isSelected =
+                                                                uiState.seedColor == rawColor.color,
+                                                        ) {
+                                                            viewModel.dispatch(
+                                                                ThemeSettingsAction.SetSeedColor(
+                                                                    rawColor.color,
+                                                                    uiState.useDynamicColor &&
+                                                                        Build.VERSION.SDK_INT < Build.VERSION_CODES.S &&
+                                                                        // If useDynamicColor is true but availableColors is PresetColors, the wallpaperColors have no valid values
+                                                                        uiState.availableColors != PresetColors,
+                                                                ),
+                                                            )
+                                                        }
+                                                    }
+                                                }
+
+                                                val remaining = columns - rowItems.size
+                                                if (remaining > 0) {
+                                                    repeat(remaining) {
+                                                        Spacer(Modifier.weight(1f))
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Predictive Back Section
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    item { SmallTitle(stringResource(R.string.theme_settings_predictive_back)) }
+                    item {
+                        CouiSettingsCard(
+                            modifier = Modifier
+                                .padding(horizontal = 16.dp)
+                                .padding(bottom = 12.dp),
+                        ) {
+                            CouiPredictiveBackAnimationWidget(
+                                currentAnimation = uiState.predictiveBackAnimation,
+                                onAnimationChange = { newAnim ->
+                                    viewModel.dispatch(ThemeSettingsAction.SetPredictiveBackAnimation(newAnim))
+                                },
+                            )
+
+                            AnimatedVisibility(
+                                visible = uiState.predictiveBackAnimation == PredictiveBackAnimation.Scale,
+                                enter = fadeIn() + expandVertically(),
+                                exit = fadeOut() + shrinkVertically(),
+                            ) {
+                                CouiPredictiveBackExitDirectionWidget(
+                                    currentDirection = uiState.predictiveBackExitDirection,
+                                    onDirectionChange = {
+                                        viewModel.dispatch(ThemeSettingsAction.SetPredictiveBackExitDirection(it))
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+
+                item { SmallTitle(stringResource(R.string.theme_settings_package_icons)) }
+                item {
+                    CouiSettingsCard(
+                        modifier = Modifier
+                            .padding(horizontal = 16.dp)
+                            .padding(bottom = 12.dp),
+                    ) {
+                        CouiSwitchWidget(
+                            title = stringResource(R.string.theme_settings_prefer_system_icon),
+                            description = stringResource(R.string.theme_settings_prefer_system_icon_desc),
+                            checked = uiState.preferSystemIcon,
+                            onCheckedChange = {
+                                viewModel.dispatch(
+                                    ThemeSettingsAction.ChangePreferSystemIcon(it),
+                                )
+                            },
+                        )
+                    }
+                }
+                item { Spacer(Modifier.navigationBarsPadding()) }
+            }
+        }
+    }
+}
+
+/**
+ * OverlaySpinnerPreference widget for selecting Predictive Back Animation
+ */
+@Composable
+private fun CouiPredictiveBackAnimationWidget(
+    modifier: Modifier = Modifier,
+    currentAnimation: PredictiveBackAnimation,
+    onAnimationChange: (PredictiveBackAnimation) -> Unit,
+) {
+    val options = remember { PredictiveBackAnimation.entries }
+
+    // Map entries to their string resources within the Composable context
+    val spinnerEntries = options.map { anim ->
+        val title = when (anim) {
+            PredictiveBackAnimation.None -> stringResource(R.string.theme_settings_predictive_back_animation_none)
+            PredictiveBackAnimation.AOSP -> stringResource(R.string.theme_settings_predictive_back_animation_aosp)
+            PredictiveBackAnimation.MIUIX -> stringResource(R.string.theme_settings_predictive_back_animation_coui)
+            PredictiveBackAnimation.Scale -> stringResource(R.string.theme_settings_predictive_back_animation_scale)
+            PredictiveBackAnimation.Classic -> stringResource(R.string.theme_settings_predictive_back_animation_ksu_classic)
+        }
+        DropdownItem(text = title)
+    }
+
+    val selectedIndex = remember(currentAnimation, options) {
+        options.indexOf(currentAnimation).coerceAtLeast(0)
+    }
+
+    OverlaySpinnerPreference(
+        modifier = modifier,
+        title = stringResource(id = R.string.theme_settings_predictive_back_animation),
+        items = spinnerEntries,
+        selectedIndex = selectedIndex,
+        onSelectedIndexChange = { newIndex ->
+            val newAnim = options[newIndex]
+            if (currentAnimation != newAnim) {
+                onAnimationChange(newAnim)
+            }
+        },
+    )
+}
+
+/**
+ * OverlaySpinnerPreference widget for selecting Predictive Back Exit Direction
+ */
+@Composable
+private fun CouiPredictiveBackExitDirectionWidget(
+    modifier: Modifier = Modifier,
+    currentDirection: PredictiveBackExitDirection,
+    onDirectionChange: (PredictiveBackExitDirection) -> Unit,
+) {
+    val options = remember { PredictiveBackExitDirection.entries }
+
+    // Map entries to their string resources within the Composable context
+    val spinnerEntries = options.map { dir ->
+        val title = when (dir) {
+            PredictiveBackExitDirection.FOLLOW_GESTURE -> stringResource(R.string.theme_settings_predictive_back_exit_direction_follow_gesture)
+            PredictiveBackExitDirection.ALWAYS_RIGHT -> stringResource(R.string.theme_settings_predictive_back_exit_direction_always_right)
+            PredictiveBackExitDirection.ALWAYS_LEFT -> stringResource(R.string.theme_settings_predictive_back_exit_direction_always_left)
+        }
+        DropdownItem(text = title)
+    }
+
+    val selectedIndex = remember(currentDirection, options) {
+        options.indexOf(currentDirection).coerceAtLeast(0)
+    }
+
+    OverlaySpinnerPreference(
+        modifier = modifier,
+        title = stringResource(id = R.string.theme_settings_predictive_back_exit_direction),
+        items = spinnerEntries,
+        selectedIndex = selectedIndex,
+        onSelectedIndexChange = { newIndex ->
+            val newDir = options[newIndex]
+            if (currentDirection != newDir) {
+                onDirectionChange(newDir)
+            }
+        },
+    )
+}
+
+/**
+ * Theme Engine selection widget using OverlaySpinnerPreference, following the provided pattern.
+ * Simplified version without data class and icons.
+ *
+ * @param currentThemeIsCoui True if MIUIX theme is selected, false if Google theme is selected.
+ * @param onThemeChange Callback when the selection changes. Boolean parameter indicates new selection (true = MIUIX).
+ */
+@SuppressLint("LocalContextGetResourceValueCall")
+@Composable
+private fun COUIThemeEngineWidget(
+    modifier: Modifier = Modifier,
+    currentFamily: UiFamily,
+    onFamilyChange: (UiFamily) -> Unit,
+) {
+    val context = LocalContext.current
+    val families = remember { UiFamily.entries }
+    val spinnerEntries = remember(families) {
+        families.map { family ->
+            DropdownItem(text = context.getString(family.titleRes()))
+        }
+    }
+    val selectedIndex = remember(currentFamily, families) {
+        families.indexOf(currentFamily).coerceAtLeast(0)
+    }
+
+    OverlaySpinnerPreference(
+        modifier = modifier,
+        title = stringResource(id = R.string.theme_settings_ui_engine),
+        items = spinnerEntries,
+        selectedIndex = selectedIndex,
+        onSelectedIndexChange = { newIndex ->
+            val newFamily = families[newIndex]
+            if (currentFamily != newFamily) {
+                onFamilyChange(newFamily)
+            }
+        },
+    )
+}
+
+/**
+ * A OverlaySpinnerPreference widget for selecting the application's theme mode (Light, Dark, or System).
+ *
+ * @param modifier The modifier to be applied to the OverlaySpinnerPreference.
+ * @param currentThemeMode The currently selected ThemeMode.
+ * @param onThemeModeChange A callback that is invoked when the theme mode selection changes.
+ */
+@SuppressLint("LocalContextGetResourceValueCall")
+@Composable
+fun COUIThemeModeWidget(
+    modifier: Modifier = Modifier,
+    currentThemeMode: ThemeMode,
+    onThemeModeChange: (ThemeMode) -> Unit,
+) {
+    val context = LocalContext.current
+
+    // Map of ThemeMode enum to its corresponding string resource ID.
+    val themeModeOptions = remember {
+        // The order in the map definition determines the order in the spinner.
+        mapOf(
+            ThemeMode.LIGHT to R.string.theme_settings_theme_mode_light,
+            ThemeMode.DARK to R.string.theme_settings_theme_mode_dark,
+            ThemeMode.SYSTEM to R.string.theme_settings_theme_mode_system,
+        )
+    }
+
+    // Convert the map of options to a list of DropdownItem for the OverlaySpinnerPreference component.
+    // The order of items in the list is important for index mapping.
+    val spinnerEntries = remember(themeModeOptions) {
+        themeModeOptions.entries.map { entry ->
+            DropdownItem(text = context.getString(entry.value))
+        }
+    }
+
+    // Calculate the selected index based on the current theme mode.
+    // It finds the index of the currentThemeMode in the ordered list of keys.
+    val selectedIndex = remember(currentThemeMode, themeModeOptions) {
+        themeModeOptions.keys.indexOf(currentThemeMode).coerceAtLeast(0)
+    }
+
+    OverlaySpinnerPreference(
+        modifier = modifier,
+        title = stringResource(id = R.string.theme_settings_theme_mode),
+        items = spinnerEntries,
+        selectedIndex = selectedIndex,
+        onSelectedIndexChange = { newIndex ->
+            // Retrieve the new ThemeMode based on the selected index.
+            val newMode = themeModeOptions.keys.elementAt(newIndex)
+            // Invoke the callback only if the mode has actually changed.
+            if (currentThemeMode != newMode) {
+                onThemeModeChange(newMode)
+            }
+        },
+    )
+}
+
+/**
+ * OverlaySpinnerPreference widget for selecting the Palette Style.
+ */
+@Composable
+fun CouiPaletteStyleWidget(
+    modifier: Modifier = Modifier,
+    currentPaletteStyle: PaletteStyle,
+    onPaletteStyleChange: (PaletteStyle) -> Unit,
+) {
+    val options = remember { PaletteStyle.entries }
+    val spinnerEntries = remember(options) {
+        options.map { DropdownItem(text = it.displayName) }
+    }
+    val selectedIndex = remember(currentPaletteStyle, options) {
+        options.indexOf(currentPaletteStyle).coerceAtLeast(0)
+    }
+
+    OverlaySpinnerPreference(
+        modifier = modifier,
+        title = stringResource(id = R.string.theme_settings_palette_style),
+        items = spinnerEntries,
+        selectedIndex = selectedIndex,
+        onSelectedIndexChange = { newIndex ->
+            val newStyle = options[newIndex]
+            if (currentPaletteStyle != newStyle) {
+                onPaletteStyleChange(newStyle)
+            }
+        },
+    )
+}
+
+/**
+ * OverlaySpinnerPreference widget for selecting the Theme Color Spec.
+ * Shows the effective spec and restricts choices to those supported by the palette style.
+ */
+@Composable
+fun CouiColorSpecWidget(
+    modifier: Modifier = Modifier,
+    currentColorSpec: ThemeColorSpec,
+    currentPaletteStyle: PaletteStyle,
+    onColorSpecChange: (ThemeColorSpec) -> Unit,
+) {
+    val availableSpecs = currentPaletteStyle.supportedSpecs
+    val activeSpec = currentPaletteStyle.effectiveSpec(currentColorSpec)
+    val descriptionText = if (availableSpecs.size == 1) {
+        stringResource(
+            id = when (activeSpec) {
+                ThemeColorSpec.SPEC_2026 -> R.string.theme_settings_color_spec_only_2026
+                else -> R.string.theme_settings_color_spec_only_2021
+            },
+        )
+    } else {
+        null
+    }
+
+    val spinnerEntries = remember(availableSpecs) {
+        availableSpecs.map { DropdownItem(text = it.displayName) }
+    }
+
+    val selectedIndex = remember(activeSpec, availableSpecs) {
+        availableSpecs.indexOf(activeSpec).coerceAtLeast(0)
+    }
+
+    OverlaySpinnerPreference(
+        modifier = modifier,
+        title = stringResource(id = R.string.theme_settings_color_spec),
+        summary = descriptionText,
+        enabled = availableSpecs.size > 1,
+        items = spinnerEntries,
+        selectedIndex = selectedIndex,
+        onSelectedIndexChange = { newIndex ->
+            val selectedSpec = availableSpecs[newIndex]
+            if (currentColorSpec != selectedSpec) {
+                onColorSpecChange(selectedSpec)
+            }
+        },
+    )
+}

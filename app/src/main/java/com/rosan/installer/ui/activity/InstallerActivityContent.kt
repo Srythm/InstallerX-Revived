@@ -12,21 +12,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rosan.installer.domain.session.repository.InstallerSessionRepository
-import com.rosan.installer.domain.settings.model.preferences.ThemeState
 import com.rosan.installer.domain.settings.provider.ThemeStateProvider
-import com.rosan.installer.ui.page.coui.installer.CouiInstallerPage
-import com.rosan.installer.ui.page.main.installer.InstallerPage
+import com.rosan.installer.ui.family.host
 import com.rosan.installer.ui.theme.InstallerTheme
 import com.rosan.installer.ui.theme.isPhoneDevice
 import com.rosan.installer.ui.util.requestPortraitOrientationOnPhoneSafely
 import org.koin.compose.koinInject
 
 @Composable
-fun InstallerActivityContent(
-    session: InstallerSessionRepository,
-    themeStateProvider: ThemeStateProvider = koinInject(),
-) {
-    val uiState by themeStateProvider.themeStateFlow.collectAsStateWithLifecycle(initialValue = ThemeState())
+fun InstallerActivityContent(session: InstallerSessionRepository, themeStateProvider: ThemeStateProvider = koinInject()) {
+    val uiState by themeStateProvider.themeStateFlow.collectAsStateWithLifecycle()
     if (!uiState.isLoaded) return
 
     val context = LocalContext.current
@@ -36,21 +31,18 @@ fun InstallerActivityContent(
     }
 
     InstallerTheme(
-        useCoui = uiState.useCoui,
+        uiFamily = uiState.uiFamily,
         themeMode = uiState.themeMode,
         paletteStyle = uiState.paletteStyle,
         colorSpec = uiState.colorSpec,
         useDynamicColor = uiState.useDynamicColor,
         useCouiMonet = uiState.useCouiMonet,
         seedColor = androidx.compose.ui.graphics.Color(uiState.seedColor),
+        useAmoled = uiState.useAmoled,
         useBlur = uiState.useBlur,
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            if (uiState.useCoui) {
-                CouiInstallerPage(session, useAmoled = uiState.useAmoled)
-            } else {
-                InstallerPage(session)
-            }
+            uiState.uiFamily.host().InstallerPage(session)
         }
     }
 }

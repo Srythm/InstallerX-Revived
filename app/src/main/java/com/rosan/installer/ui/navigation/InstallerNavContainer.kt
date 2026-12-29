@@ -4,10 +4,13 @@ package com.rosan.installer.ui.navigation
 
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -17,37 +20,10 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 import com.rosan.installer.domain.settings.model.preferences.PredictiveBackAnimation
 import com.rosan.installer.domain.settings.model.preferences.ThemeState
 import com.rosan.installer.ui.animation.predictiveback.installerNavTransition
-import com.rosan.installer.ui.page.coui.settings.config.apply.CouiApplyPage
-import com.rosan.installer.ui.page.coui.settings.config.edit.CouiEditPage
-import com.rosan.installer.ui.page.coui.settings.home.installer.CouiDefaultInstallerPage
-import com.rosan.installer.ui.page.coui.settings.home.priv.CouiPrivPage
-import com.rosan.installer.ui.page.coui.settings.preferred.about.CouiAboutPage
-import com.rosan.installer.ui.page.coui.settings.preferred.about.ossLicensePage.CouiOpenSourceLicensePage
-import com.rosan.installer.ui.page.coui.settings.preferred.installer.CouiInstallerGlobalSettingsPage
-import com.rosan.installer.ui.page.coui.settings.preferred.installer.authorizer.CouiAuthorizerCustPage
-import com.rosan.installer.ui.page.coui.settings.preferred.installer.dialog.CouiDialogSettingsPage
-import com.rosan.installer.ui.page.coui.settings.preferred.installer.notification.CouiNotificationSettingsPage
-import com.rosan.installer.ui.page.coui.settings.preferred.lab.CouiLabPage
-import com.rosan.installer.ui.page.coui.settings.preferred.network.CouiNetworkPage
-import com.rosan.installer.ui.page.coui.settings.preferred.theme.COUIThemeSettingsPage
-import com.rosan.installer.ui.page.coui.settings.preferred.uninstaller.CouiUninstallerGlobalSettingsPage
-import com.rosan.installer.ui.page.main.settings.SettingsSharedViewModel
-import com.rosan.installer.ui.page.main.settings.config.apply.ApplyPage
-import com.rosan.installer.ui.page.main.settings.config.edit.EditPage
-import com.rosan.installer.ui.page.main.settings.home.installer.DefaultInstallerPage
-import com.rosan.installer.ui.page.main.settings.home.priv.PrivPage
-import com.rosan.installer.ui.page.main.settings.preferred.about.AboutPage
-import com.rosan.installer.ui.page.main.settings.preferred.about.OpenSourceLicensePage
-import com.rosan.installer.ui.page.main.settings.preferred.installer.InstallerGlobalSettingsPage
-import com.rosan.installer.ui.page.main.settings.preferred.installer.authorizer.AuthorizerCustPage
-import com.rosan.installer.ui.page.main.settings.preferred.installer.dialog.DialogSettingsPage
-import com.rosan.installer.ui.page.main.settings.preferred.installer.notification.NotificationSettingsPage
-import com.rosan.installer.ui.page.main.settings.preferred.lab.LabPage
-import com.rosan.installer.ui.page.main.settings.preferred.network.NetworkPage
-import com.rosan.installer.ui.page.main.settings.preferred.theme.ThemeSettingsPage
-import com.rosan.installer.ui.page.main.settings.preferred.uninstaller.UninstallerGlobalSettingsPage
+import com.rosan.installer.ui.family.host
+import com.rosan.installer.ui.feature.settings.SettingsSharedViewModel
+import com.rosan.installer.ui.theme.SettingsPageTheme
 import com.rosan.installer.ui.util.rememberDeviceCornerRadius
-import io.github.suqi8.coui.kmp.theme.COUITheme
 import org.koin.androidx.compose.koinViewModel
 import top.yukonga.miuix.kmp.nav.core.NavCornerClipMode
 import top.yukonga.miuix.kmp.nav.core.NavDisplay
@@ -56,7 +32,7 @@ import top.yukonga.miuix.kmp.nav.core.rememberNavBackStack
 import top.yukonga.miuix.kmp.nav.transition.NavSwipeDirection
 
 @Composable
-fun InstallerNavContainer(uiState: ThemeState) {
+internal fun InstallerNavContainer(uiState: ThemeState, backdropColor: Color, pageTheme: SettingsPageTheme) {
     val sharedViewModel: SettingsSharedViewModel = koinViewModel(
         viewModelStoreOwner = LocalActivity.current as ComponentActivity,
     )
@@ -64,7 +40,7 @@ fun InstallerNavContainer(uiState: ThemeState) {
     val backStack = rememberNavBackStack<Route>(Route.Main)
     val navigator = remember(backStack) { Navigator(backStack) }
     val onBack = remember(navigator) { { navigator.pop() } }
-    val useBlur = uiState.useBlur
+    val host = uiState.uiFamily.host()
 
     CompositionLocalProvider(
         LocalNavigator provides navigator,
@@ -73,11 +49,6 @@ fun InstallerNavContainer(uiState: ThemeState) {
         val roundAllCorners = uiState.predictiveBackAnimation == PredictiveBackAnimation.AOSP ||
             uiState.predictiveBackAnimation == PredictiveBackAnimation.Scale ||
             uiState.predictiveBackAnimation == PredictiveBackAnimation.Classic
-        val backdropColor = if (uiState.useCoui) {
-            COUITheme.colorScheme.backgroundWithCard
-        } else {
-            MaterialTheme.colorScheme.surfaceContainer
-        }
         val effects = remember(navCornerRadius, roundAllCorners, backdropColor) {
             NavDisplayEffects(
                 enableCornerClip = true,
@@ -103,151 +74,89 @@ fun InstallerNavContainer(uiState: ThemeState) {
 
         NavDisplay(
             backStack = backStack,
+            modifier = Modifier.fillMaxSize().background(backdropColor),
             onBack = onBack,
             transition = transition,
             effects = effects,
         ) {
-            entry<Route.Main> {
-                InstallerNavEntry(interceptPredictiveBack, onBack) {
-                    if (uiState.useCoui) {
-                        CouiMainPageWrapper(uiState, sharedViewModel)
-                    } else {
-                        Material3MainPageWrapper(uiState, sharedViewModel)
-                    }
+            entry<Route.Main> { key ->
+                InstallerNavEntry(pageTheme, interceptPredictiveBack, onBack) {
+                    host.RouteContent(key, uiState, sharedViewModel)
                 }
             }
             entry<Route.EditConfig>(swipeDismiss = NavSwipeDirection.None) { key ->
-                InstallerNavEntry(interceptPredictiveBack, onBack) {
-                    val id = key.id
-                    if (uiState.useCoui) {
-                        CouiEditPage(
-                            id = if (id != -1L) id else null,
-                            useBlur = useBlur,
-                        )
-                    } else {
-                        EditPage(
-                            id = if (id != -1L) id else null,
-                            useBlur = useBlur,
-                        )
-                    }
+                InstallerNavEntry(pageTheme, interceptPredictiveBack, onBack) {
+                    host.RouteContent(key, uiState, sharedViewModel)
                 }
             }
             entry<Route.ApplyConfig>(swipeDismiss = swipeBackDirection) { key ->
-                InstallerNavEntry(interceptPredictiveBack, onBack) {
-                    val id = key.id
-                    if (uiState.useCoui) {
-                        CouiApplyPage(id, useBlur)
-                    } else {
-                        ApplyPage(id, useBlur)
-                    }
+                InstallerNavEntry(pageTheme, interceptPredictiveBack, onBack) {
+                    host.RouteContent(key, uiState, sharedViewModel)
                 }
             }
-            entry<Route.About>(swipeDismiss = swipeBackDirection) {
-                InstallerNavEntry(interceptPredictiveBack, onBack) {
-                    if (uiState.useCoui) {
-                        CouiAboutPage(useBlur)
-                    } else {
-                        AboutPage(useBlur)
-                    }
+            entry<Route.About>(swipeDismiss = swipeBackDirection) { key ->
+                InstallerNavEntry(pageTheme, interceptPredictiveBack, onBack) {
+                    host.RouteContent(key, uiState, sharedViewModel)
                 }
             }
-            entry<Route.OpenSourceLicense>(swipeDismiss = swipeBackDirection) {
-                InstallerNavEntry(interceptPredictiveBack, onBack) {
-                    if (uiState.useCoui) {
-                        CouiOpenSourceLicensePage(useBlur)
-                    } else {
-                        OpenSourceLicensePage(useBlur)
-                    }
+            entry<Route.OpenSourceLicense>(swipeDismiss = swipeBackDirection) { key ->
+                InstallerNavEntry(pageTheme, interceptPredictiveBack, onBack) {
+                    host.RouteContent(key, uiState, sharedViewModel)
                 }
             }
-            entry<Route.Theme>(swipeDismiss = swipeBackDirection) {
-                InstallerNavEntry(interceptPredictiveBack, onBack) {
-                    if (uiState.useCoui) {
-                        COUIThemeSettingsPage()
-                    } else {
-                        ThemeSettingsPage()
-                    }
+            entry<Route.Theme>(swipeDismiss = swipeBackDirection) { key ->
+                InstallerNavEntry(pageTheme, interceptPredictiveBack, onBack) {
+                    host.RouteContent(key, uiState, sharedViewModel)
                 }
             }
-            entry<Route.Network>(swipeDismiss = swipeBackDirection) {
-                InstallerNavEntry(interceptPredictiveBack, onBack) {
-                    if (uiState.useCoui) {
-                        CouiNetworkPage(useBlur)
-                    } else {
-                        NetworkPage(useBlur)
-                    }
+            entry<Route.Network>(swipeDismiss = swipeBackDirection) { key ->
+                InstallerNavEntry(pageTheme, interceptPredictiveBack, onBack) {
+                    host.RouteContent(key, uiState, sharedViewModel)
                 }
             }
-            entry<Route.InstallerGlobal>(swipeDismiss = swipeBackDirection) {
-                InstallerNavEntry(interceptPredictiveBack, onBack) {
-                    if (uiState.useCoui) {
-                        CouiInstallerGlobalSettingsPage(useBlur)
-                    } else {
-                        InstallerGlobalSettingsPage(useBlur)
-                    }
+            entry<Route.InstallerGlobal>(swipeDismiss = swipeBackDirection) { key ->
+                InstallerNavEntry(pageTheme, interceptPredictiveBack, onBack) {
+                    host.RouteContent(key, uiState, sharedViewModel)
                 }
             }
-            entry<Route.AuthorizerCust>(swipeDismiss = swipeBackDirection) {
-                InstallerNavEntry(interceptPredictiveBack, onBack) {
-                    if (uiState.useCoui) {
-                        CouiAuthorizerCustPage(useBlur)
-                    } else {
-                        AuthorizerCustPage(useBlur)
-                    }
+            entry<Route.AuthorizerCust>(swipeDismiss = swipeBackDirection) { key ->
+                InstallerNavEntry(pageTheme, interceptPredictiveBack, onBack) {
+                    host.RouteContent(key, uiState, sharedViewModel)
                 }
             }
-            entry<Route.DialogSettings>(swipeDismiss = swipeBackDirection) {
-                InstallerNavEntry(interceptPredictiveBack, onBack) {
-                    if (uiState.useCoui) {
-                        CouiDialogSettingsPage(useBlur)
-                    } else {
-                        DialogSettingsPage(useBlur)
-                    }
+            entry<Route.DialogSettings>(swipeDismiss = swipeBackDirection) { key ->
+                InstallerNavEntry(pageTheme, interceptPredictiveBack, onBack) {
+                    host.RouteContent(key, uiState, sharedViewModel)
                 }
             }
-            entry<Route.NotificationSettings>(swipeDismiss = swipeBackDirection) {
-                InstallerNavEntry(interceptPredictiveBack, onBack) {
-                    if (uiState.useCoui) {
-                        CouiNotificationSettingsPage(useBlur)
-                    } else {
-                        NotificationSettingsPage(useBlur)
-                    }
+            entry<Route.NotificationSettings>(swipeDismiss = swipeBackDirection) { key ->
+                InstallerNavEntry(pageTheme, interceptPredictiveBack, onBack) {
+                    host.RouteContent(key, uiState, sharedViewModel)
                 }
             }
-            entry<Route.UninstallerGlobal>(swipeDismiss = swipeBackDirection) {
-                InstallerNavEntry(interceptPredictiveBack, onBack) {
-                    if (uiState.useCoui) {
-                        CouiUninstallerGlobalSettingsPage(useBlur)
-                    } else {
-                        UninstallerGlobalSettingsPage(useBlur)
-                    }
+            entry<Route.AnalyzerSettings>(swipeDismiss = swipeBackDirection) { key ->
+                InstallerNavEntry(pageTheme, interceptPredictiveBack, onBack) {
+                    host.RouteContent(key, uiState, sharedViewModel)
                 }
             }
-            entry<Route.Lab>(swipeDismiss = swipeBackDirection) {
-                InstallerNavEntry(interceptPredictiveBack, onBack) {
-                    if (uiState.useCoui) {
-                        CouiLabPage(useBlur)
-                    } else {
-                        LabPage(useBlur)
-                    }
+            entry<Route.UninstallerGlobal>(swipeDismiss = swipeBackDirection) { key ->
+                InstallerNavEntry(pageTheme, interceptPredictiveBack, onBack) {
+                    host.RouteContent(key, uiState, sharedViewModel)
                 }
             }
-            entry<Route.DefaultInstaller>(swipeDismiss = swipeBackDirection) {
-                InstallerNavEntry(interceptPredictiveBack, onBack) {
-                    if (uiState.useCoui) {
-                        CouiDefaultInstallerPage(useBlur)
-                    } else {
-                        DefaultInstallerPage(useBlur)
-                    }
+            entry<Route.Lab>(swipeDismiss = swipeBackDirection) { key ->
+                InstallerNavEntry(pageTheme, interceptPredictiveBack, onBack) {
+                    host.RouteContent(key, uiState, sharedViewModel)
                 }
             }
-            entry<Route.Priv>(swipeDismiss = swipeBackDirection) {
-                InstallerNavEntry(interceptPredictiveBack, onBack) {
-                    if (uiState.useCoui) {
-                        CouiPrivPage(useBlur)
-                    } else {
-                        PrivPage(useBlur)
-                    }
+            entry<Route.DefaultInstaller>(swipeDismiss = swipeBackDirection) { key ->
+                InstallerNavEntry(pageTheme, interceptPredictiveBack, onBack) {
+                    host.RouteContent(key, uiState, sharedViewModel)
+                }
+            }
+            entry<Route.Priv>(swipeDismiss = swipeBackDirection) { key ->
+                InstallerNavEntry(pageTheme, interceptPredictiveBack, onBack) {
+                    host.RouteContent(key, uiState, sharedViewModel)
                 }
             }
         }
@@ -255,12 +164,19 @@ fun InstallerNavContainer(uiState: ThemeState) {
 }
 
 @Composable
-private fun InstallerNavEntry(interceptPredictiveBack: Boolean, onBack: () -> Unit, content: @Composable () -> Unit) {
+private fun InstallerNavEntry(
+    pageTheme: SettingsPageTheme,
+    interceptPredictiveBack: Boolean,
+    onBack: () -> Unit,
+    content: @Composable () -> Unit,
+) {
     val navigationEventState = rememberNavigationEventState(NavigationEventInfo.None)
     NavigationBackHandler(
         state = navigationEventState,
         isBackEnabled = interceptPredictiveBack,
         onBackCompleted = onBack,
     )
-    content()
+    pageTheme {
+        content()
+    }
 }

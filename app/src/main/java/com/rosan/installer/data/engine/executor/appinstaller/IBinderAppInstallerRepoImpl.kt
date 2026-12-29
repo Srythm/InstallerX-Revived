@@ -166,7 +166,6 @@ abstract class IBinderAppInstallerRepoImpl(
         config: ConfigModel,
         entities: List<InstallEntity>,
         metadata: InstallMetadata,
-        respectPlatformInstallPolicy: Boolean,
         blacklist: List<String>,
         sharedUserIdBlacklist: List<String>,
         sharedUserIdExemption: List<String>,
@@ -188,7 +187,6 @@ abstract class IBinderAppInstallerRepoImpl(
                     config,
                     entities,
                     metadata,
-                    respectPlatformInstallPolicy,
                     enableAbiOverride,
                     tryDifferentArchitecture,
                     packageName,
@@ -251,7 +249,6 @@ abstract class IBinderAppInstallerRepoImpl(
         config: ConfigModel,
         entities: List<InstallEntity>,
         metadata: InstallMetadata,
-        respectPlatformInstallPolicy: Boolean,
         enableAbiOverride: Boolean,
         tryDifferentArchitecture: Boolean,
         packageName: String,
@@ -295,7 +292,6 @@ abstract class IBinderAppInstallerRepoImpl(
                 config,
                 entities,
                 metadata,
-                respectPlatformInstallPolicy,
                 enableAbiOverride,
                 tryDifferentArchitecture,
                 packageInstaller,
@@ -305,13 +301,15 @@ abstract class IBinderAppInstallerRepoImpl(
             platformSessionId = createdSession.first
             metadata.onPlatformSessionActiveChanged(createdSession.first, true)
             installIts(entities, session, progressWriter)
+            Timber.d("Session ${createdSession.first}: all entries written for $packageName")
             onPhaseChanged(InstallPhase.INSTALLING)
             commit(config, createdSession.first, session)
         } catch (e: Exception) {
-            session?.abandon()
+            // Cleanup must not hide why the installation failed.
+            session?.runCatching { abandon() }?.onFailure(e::addSuppressed)
             throw e
         } finally {
-            session?.runCatching { close() }
+            val _ = session?.runCatching { close() }
             platformSessionId?.let { sessionId ->
                 metadata.onPlatformSessionActiveChanged(sessionId, false)
             }
@@ -322,7 +320,6 @@ abstract class IBinderAppInstallerRepoImpl(
         config: ConfigModel,
         entities: List<InstallEntity>,
         metadata: InstallMetadata,
-        respectPlatformInstallPolicy: Boolean,
         enableAbiOverride: Boolean,
         tryDifferentArchitecture: Boolean,
         packageInstaller: PackageInstaller,
@@ -351,7 +348,6 @@ abstract class IBinderAppInstallerRepoImpl(
             metadata = metadata,
             entities = entities,
             installerPackageName = resolveInstallerPackageName(config),
-            respectPlatformInstallPolicy = respectPlatformInstallPolicy,
         )
 
         // --- InstallFlags Start ---
@@ -398,7 +394,7 @@ abstract class IBinderAppInstallerRepoImpl(
         }
         // --- abiOverride End ---
 
-        prepareSessionCreation(config, params, respectPlatformInstallPolicy)
+        prepareSessionCreation(config, params)
         val sessionId = packageInstaller.createSession(params)
         val session = packageInstaller.openSession(sessionId)
         setSessionIBinder(session)
@@ -475,13 +471,13 @@ abstract class IBinderAppInstallerRepoImpl(
     protected open suspend fun prepareSessionCreation(
         config: ConfigModel,
         params: PackageInstaller.SessionParams,
-        respectPlatformInstallPolicy: Boolean,
     ) = Unit
 
     @SuppressLint("RequestInstallPackagesPolicy")
     protected open suspend fun commit(config: ConfigModel, sessionId: Int, session: Session) {
         val receiver = LocalIntentReceiver(reflect)
         session.commit(receiver.getIntentSender())
+        Timber.d("Session $sessionId: committed with ${config.authorizer}, waiting for the system result")
         PackageManagerUtil.installResultVerify(context, receiver)
     }
 
