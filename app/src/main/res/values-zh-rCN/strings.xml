@@ -114,6 +114,10 @@
     <string name="theme_settings_miuix_ui_desc">类 HyperOS 风格界面</string>
     <string name="theme_settings_miuix_custom_colors">自定义颜色</string>
     <string name="theme_settings_miuix_custom_colors_desc">在 Miuix 主题风格下自定义主题颜色</string>
+    <string name="theme_settings_coui_ui">COUI</string>
+    <string name="theme_settings_coui_ui_desc">类 ColorOS 风格界面</string>
+    <string name="theme_settings_coui_custom_colors">自定义颜色</string>
+    <string name="theme_settings_coui_custom_colors_desc">在 COUI 主题风格下自定义主题颜色</string>
     <string name="theme_settings_ui_engine">UI 引擎</string>
     <string name="theme_settings_use_apple_floating_bar">启用悬浮底栏</string>
     <string name="theme_settings_use_apple_floating_bar_desc">在屏幕底部使用悬浮样式的导航栏</string>
